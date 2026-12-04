@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radar de Obras RS — Inteligência Comercial CNO & LicitaCon</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS (Mapa Interativo e Heatmap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+  <!-- Chart.js (Gráficos Analíticos) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              900: '#7c2d12',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f4f5f7;
+      color: #1f2937;
+    }
+    /* Custom scrollbar for dense data tables */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Superset-style orange top card accent */
+    .card-accent {
+      border-top: 3px solid #ea580c;
+    }
+    /* Leaflet container fix & Google Maps visual polish */
+    #map {
+      width: 100%;
+      height: 460px;
+      z-index: 1;
+      background-color: #e5e3df;
+    }
+    @media (min-width: 640px) {
+      #map {
+        height: 540px;
+      }
+    }
+    .gmaps-control-box {
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    .pulse-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      box-shadow: 0 0 0 5px rgba(234, 88, 12, 0.32);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION HEADER & MADEIREIRA / CONSTRUTORA BASE BAR             -->
+  <!-- ===================================================================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i class="fa-solid fa-helmet-safety text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Radar de Obras RS</h1>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              CNO + LicitaCon Ativo
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Prospecção georreferenciada de obras por proximidade para Madeireiras & Construtoras</p>
+        </div>
+      </div>
+
+      <!-- API Status & Action Buttons -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="hidden xl:flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-600">
+          <i class="fa-solid fa-calculator text-orange-600"></i>
+          <span>CUB-RS Ref.: <strong class="text-slate-800">R$ 2.879,20/m²</strong></span>
+        </div>
+
+        <button onclick="openApiModal()" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i class="fa-solid fa-plug-circle-check text-emerald-600"></i>
+          <span>APIs Gov & Importar CNO</span>
+        </button>
+
+        <button onclick="exportFilteredCSV()" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-white shadow-sm transition">
+          <i class="fa-solid fa-file-csv"></i>
+          <span>Exportar Leads (CSV)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Madeireira / Construtora Base Location Configurator Bar -->
+    <div class="bg-slate-900 text-white border-t border-slate-800">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <!-- Current Base Info -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-400 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-warehouse"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[11px] uppercase tracking-wider font-semibold text-orange-400">Sua Madeireira / Construtora:</span>
+              <span id="base-name-display" class="text-xs sm:text-sm font-bold text-white">Madeireira & Construtora Nova Hartz (Matriz)</span>
+            </div>
+            <p id="base-address-display" class="text-[11px] text-slate-400">
+              CEP 93890-000 • Centro, Nova Hartz/RS • Lat: -29.5835, Lng: -50.9038 (Clique no mapa para mover)
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Location Controls: CEP, CNPJ, GPS, Radius -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- CEP Lookup -->
+          <div class="flex items-center bg-slate-800 rounded-lg border border-slate-700 overflow-hidden">
+            <input id="input-base-cep" type="text" maxlength="9" placeholder="CEP da loja (ex: 93890-000)" class="bg-transparent text-xs text-white placeholder-slate-400 px-2.5 py-1.5 w-36 sm:w-40 focus:outline-none" />
+            <button onclick="lookupBaseByCep()" class="bg-slate-700 hover:bg-slate-600 text-orange-300 px-2.5 py-1.5 text-xs font-semibold transition flex items-center gap-1" title="Localizar pelo CEP (BrasilAPI)">
+              <i class="fa-solid fa-location-crosshairs"></i>
+              <span>CEP</span>
+            </button>
+          </div>
+
+          <!-- CNPJ Lookup -->
+          <div class="flex items-center bg-slate-800 rounded-lg border border-slate-700 overflow-hidden">
+            <input id="input-base-cnpj" type="text" maxlength="18" placeholder="Seu CNPJ (BrasilAPI)" class="bg-transparent text-xs text-white placeholder-slate-400 px-2.5 py-1.5 w-36 sm:w-40 focus:outline-none" />
+            <button onclick="lookupBaseByCnpj()" class="bg-slate-700 hover:bg-slate-600 text-emerald-300 px-2.5 py-1.5 text-xs font-semibold transition flex items-center gap-1" title="Carregar endereço da empresa pelo CNPJ">
+              <i class="fa-solid fa-building"></i>
+              <span>CNPJ</span>
+            </button>
+          </div>
+
+          <!-- Browser GPS -->
+          <button onclick="useDeviceGps()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5" title="Usar GPS do dispositivo">
+            <i class="fa-solid fa-satellite-dish"></i>
+            <span class="hidden sm:inline">GPS</span>
+          </button>
+
+          <!-- Radius Slider -->
+          <div class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+            <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">Raio de entrega:</span>
+            <input id="radius-slider" type="range" min="1" max="50" value="10" oninput="onRadiusChange(this.value)" class="w-20 sm:w-24 accent-orange-500 cursor-pointer" />
+            <span id="radius-value-display" class="text-xs font-bold text-orange-400 w-11 text-right">10 km</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT CONTAINER                                                -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 space-y-4">
+
+    <!-- Filter Bar (Superset Inspired) -->
+    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <!-- Município RS (IBGE API) -->
+        <div class="lg:col-span-2">
+          <div class="flex items-center justify-between mb-1">
+            <label for="city-select" class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-city text-orange-600"></i>
+              Município (RS — 497 cidades IBGE)
+            </label>
+            <span id="ibge-status" class="text-[10px] font-medium text-emerald-600">Conectando IBGE...</span>
+          </div>
+          <select id="city-select" onchange="onCityChange(this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-orange-500 focus:outline-none">
+            <option value="NOVA HARTZ">NOVA HARTZ</option>
+            <option value="DOIS IRMÃOS">DOIS IRMÃOS</option>
+          </select>
+        </div>
+
+        <!-- Origem / Pública ou Privada -->
+        <div>
+          <label for="filter-nature" class="block text-xs font-semibold text-slate-700 mb-1">Pública ou Privada</label>
+          <select id="filter-nature" onchange="applyFilters()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 focus:border-orange-500 focus:outline-none">
+            <option value="ALL">Todas (CNO + TCE-RS)</option>
+            <option value="Privada">Privada (CNO Receita)</option>
+            <option value="Pública">Pública (TCE-RS LicitaCon)</option>
+          </select>
+        </div>
+
+        <!-- Fase da Obra -->
+        <div>
+          <label for="filter-phase" class="block text-xs font-semibold text-slate-700 mb-1">Fase Estimada da Obra</label>
+          <select id="filter-phase" onchange="applyFilters()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 focus:border-orange-500 focus:outline-none">
+            <option value="ALL">Todas as fases (5)</option>
+            <option value="Fundação e estrutura">Fundação e estrutura</option>
+            <option value="Alvenaria e instalações">Alvenaria e instalações</option>
+            <option value="Acabamento">Acabamento</option>
+            <option value="Infraestrutura">Infraestrutura</option>
+            <option value="Prazo estimado vencido">Prazo estimado vencido</option>
+          </select>
+        </div>
+
+        <!-- Construtora / Busca Rápida -->
+        <div>
+          <label for="filter-search" class="block text-xs font-semibold text-slate-700 mb-1">Construtora, Obra ou CNPJ</label>
+          <div class="relative">
+            <input id="filter-search" type="text" oninput="applyFilters()" placeholder="Ex: Rossauer, Terraplenagem..." class="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-2 text-xs text-slate-700 focus:border-orange-500 focus:outline-none" />
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-2.5 top-2.5"></i>
+          </div>
+        </div>
+
+        <!-- Toggle Only Within Radius + Reset -->
+        <div class="flex items-center justify-between lg:justify-end gap-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer bg-orange-50 border border-orange-200 px-3 py-2 rounded-lg select-none">
+            <input id="filter-only-radius" type="checkbox" onchange="applyFilters()" class="rounded text-orange-600 focus:ring-orange-500" />
+            <span class="text-xs font-semibold text-orange-800">Só no raio (<span id="filter-radius-label">10km</span>)</span>
+          </label>
+          <button onclick="resetFilters()" class="px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-600 transition" title="Limpar filtros">
+            Limpar
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick City Pills (Vale do Sinos / Paranhana / Serra / RMPA) -->
+      <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] font-medium text-slate-400 mr-1">Acesso rápido:</span>
+        <button onclick="selectQuickCity('NOVA HARTZ')" data-city="NOVA HARTZ" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800 border border-orange-200 hover:bg-orange-200 transition">Nova Hartz</button>
+        <button onclick="selectQuickCity('DOIS IRMÃOS')" data-city="DOIS IRMÃOS" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Dois Irmãos</button>
+        <button onclick="selectQuickCity('PAROBÉ')" data-city="PAROBÉ" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Parobé</button>
+        <button onclick="selectQuickCity('SAPIRANGA')" data-city="SAPIRANGA" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Sapiranga</button>
+        <button onclick="selectQuickCity('NOVO HAMBURGO')" data-city="NOVO HAMBURGO" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Novo Hamburgo</button>
+        <button onclick="selectQuickCity('CAMPO BOM')" data-city="CAMPO BOM" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Campo Bom</button>
+        <button onclick="selectQuickCity('IVOTI')" data-city="IVOTI" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Ivoti</button>
+        <button onclick="selectQuickCity('GRAMADO')" data-city="GRAMADO" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Gramado</button>
+        <button onclick="selectQuickCity('PORTO ALEGRE')" data-city="PORTO ALEGRE" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Porto Alegre</button>
+        <button onclick="selectQuickCity('CAXIAS DO SUL')" data-city="CAXIAS DO SUL" class="city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Caxias do Sul</button>
+      </div>
+    </section>
+
+    <!-- KPI Cards Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- KPI 1: Total Obras na Cidade -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Obras Filtradas na Cidade</span>
+          <i class="fa-solid fa-building-circle-check text-orange-500"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpi-total-obras" class="text-2xl font-extrabold text-slate-900">0</span>
+          <span id="kpi-city-badge" class="text-[11px] font-semibold text-slate-500 truncate">NOVA HARTZ</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Base CNO (RFB) + LicitaCon (TCE-RS)</p>
+      </div>
+
+      <!-- KPI 2: Obras dentro do Raio -->
+      <div class="bg-white rounded-xl border border-orange-200 bg-gradient-to-br from-white to-orange-50/40 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-orange-800 font-semibold">
+          <span>Perto da Sua Base (No Raio)</span>
+          <i class="fa-solid fa-bullseye text-orange-600"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpi-in-radius" class="text-2xl font-extrabold text-orange-600">0</span>
+          <span id="kpi-radius-pct" class="text-xs font-bold text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded">0%</span>
+        </div>
+        <p id="kpi-nearest-text" class="mt-1 text-[11px] text-slate-600 truncate">Mais próxima: -- km</p>
+      </div>
+
+      <!-- KPI 3: Área Total (m²) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Área Total em Obra (m²)</span>
+          <i class="fa-solid fa-ruler-combined text-sky-600"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-1.5">
+          <span id="kpi-total-m2" class="text-2xl font-extrabold text-slate-900">0</span>
+          <span class="text-xs font-semibold text-slate-500">m²</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Somatório de áreas informadas no CNO</p>
+      </div>
+
+      <!-- KPI 4: Volume Financeiro Estimado -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Valor Estimado / Contratos</span>
+          <i class="fa-solid fa-sack-dollar text-emerald-600"></i>
+        </div>
+        <div class="mt-1.5">
+          <span id="kpi-total-value" class="text-xl sm:text-2xl font-extrabold text-slate-900">R$ 0</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">m² × CUB-RS + Contratos TCE-RS</p>
+      </div>
+
+      <!-- KPI 5: Leads Acionáveis (Tel/Email) -->
+      <div class="col-span-2 lg:col-span-1 bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Leads com Contato Direto</span>
+          <i class="fa-solid fa-phone-volume text-violet-600"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpi-contacts" class="text-2xl font-extrabold text-slate-900">0</span>
+          <span class="text-xs font-medium text-emerald-600">Tel / E-mail</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Enriquecidos via base CNPJ / Receita</p>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs (Superset Style) -->
+    <div class="border-b border-slate-200 bg-white rounded-t-xl px-4 pt-2 flex items-center justify-between flex-wrap gap-2 shadow-sm">
+      <nav class="flex gap-1 sm:gap-4" aria-label="Abas do Radar">
+        <button id="tab-btn-mapa" onclick="switchTab('mapa')" class="tab-btn px-3 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-orange-600 text-orange-600 flex items-center gap-2 transition">
+          <i class="fa-solid fa-map-location-dot"></i>
+          <span>Mapa & Proximidade</span>
+        </button>
+        <button id="tab-btn-construtoras" onclick="switchTab('construtoras')" class="tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 transition">
+          <i class="fa-solid fa-building-user"></i>
+          <span>Construtoras e Obras</span>
+        </button>
+        <button id="tab-btn-visao" onclick="switchTab('visao')" class="tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 transition">
+          <i class="fa-solid fa-chart-pie"></i>
+          <span>Visão Geral & Fases</span>
+        </button>
+      </nav>
+
+      <div class="text-[11px] text-slate-500 pb-2 hidden md:flex items-center gap-3">
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-600 mr-1"></span>Sua Madeireira/Base</span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600 mr-1"></span>Obra no Raio</span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600 mr-1"></span>Obra Fora do Raio</span>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: MAPA & PROXIMIDADE                                             -->
+    <!-- ===================================================================== -->
+    <div id="tab-mapa" class="tab-content grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Left: Interactive Google-Style Map Card -->
+      <div class="xl:col-span-7 bg-white rounded-xl border border-slate-200 card-accent shadow-sm flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              MAPA ESTILO GOOGLE — CALOR E GEOLOCALIZAÇÃO DAS OBRAS (RS)
+            </h2>
+            <p class="text-[11px] text-slate-500">Plus Codes CNO convertidos • Clique no mapa para reposicionar sua madeireira</p>
+          </div>
+          <!-- Map Layer Mode Switcher -->
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <button id="btn-layer-both" onclick="setMapMode('both')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition">
+              Pinos + Calor
+            </button>
+            <button id="btn-layer-pins" onclick="setMapMode('pins')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">
+              Só Pinos
+            </button>
+            <button id="btn-layer-heat" onclick="setMapMode('heat')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">
+              Mapa de Calor
+            </button>
+          </div>
+        </div>
+
+        <div class="relative flex-1">
+          <!-- SINGLE UNIQUE #map ELEMENT -->
+          <div id="map"></div>
+
+          <!-- Top-Left Google Maps Style Switcher (Mapa / Satélite / Terreno) -->
+          <div class="absolute top-3 left-12 z-[400] gmaps-control-box inline-flex overflow-hidden text-xs">
+            <button id="btn-tile-streets" onclick="setBaseTileStyle('streets')" class="px-3 py-1.5 font-bold text-slate-900 bg-white border-r border-slate-200 transition">
+              Mapa
+            </button>
+            <button id="btn-tile-hybrid" onclick="setBaseTileStyle('hybrid')" class="px-3 py-1.5 font-medium text-slate-600 hover:text-slate-900 bg-slate-50 border-r border-slate-200 transition">
+              Satélite
+            </button>
+            <button id="btn-tile-terrain" onclick="setBaseTileStyle('terrain')" class="px-3 py-1.5 font-medium text-slate-600 hover:text-slate-900 bg-slate-50 transition">
+              Terreno
+            </button>
+          </div>
+
+          <!-- Top-Right Quick Navigation Controls -->
+          <div class="absolute top-3 right-3 z-[400] flex flex-col gap-1.5">
+            <button onclick="recenterOnBase()" class="gmaps-control-box w-9 h-9 flex items-center justify-center text-orange-600 hover:bg-orange-50 transition" title="Centralizar na minha Madeireira/Construtora">
+              <i class="fa-solid fa-crosshairs text-sm"></i>
+            </button>
+            <button onclick="fitAllObrasBounds()" class="gmaps-control-box w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-50 transition" title="Enquadrar todas as obras da cidade">
+              <i class="fa-solid fa-expand text-sm"></i>
+            </button>
+          </div>
+
+          <!-- Floating Map Legend Pill -->
+          <div class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-md text-[10px] sm:text-[11px] space-y-1">
+            <div class="font-bold text-slate-800">Legenda Operacional</div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-orange-600 border border-white shadow"></span><span>Sua Madeireira / Base</span></div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 border border-white"></span><span>No raio (<span class="legend-radius">10 km</span>)</span></div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 border border-white"></span><span>Acima do raio</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: OBRAS NO MAPA - DISTÂNCIA DA SUA BASE E STREET VIEW -->
+      <div class="xl:col-span-5 bg-white rounded-xl border border-slate-200 card-accent shadow-sm flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              OBRAS NO MAPA — DISTÂNCIA DA SUA BASE E STREET VIEW
+            </h2>
+            <p class="text-[11px] text-slate-500">Ordenadas da mais próxima para a mais distante da sua empresa</p>
+          </div>
+          <span id="map-table-count" class="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200">
+            0 obras
+          </span>
+        </div>
+
+        <div class="overflow-x-auto overflow-y-auto max-h-[540px] flex-1">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+              <tr>
+                <th class="py-2.5 px-3">Obra / CNO</th>
+                <th class="py-2.5 px-3">Responsável</th>
+                <th class="py-2.5 px-3 text-right">Dist. (KM)</th>
+                <th class="py-2.5 px-3 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="map-proximity-tbody" class="divide-y divide-slate-100 text-xs">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: CONSTRUTORAS E OBRAS                                           -->
+    <!-- ===================================================================== -->
+    <div id="tab-construtoras" class="tab-content hidden space-y-4">
+      <!-- Top Table: PRINCIPAIS CONSTRUTORAS -->
+      <div class="bg-white rounded-xl border border-slate-200 card-accent shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              PRINCIPAIS CONSTRUTORAS E RESPONSÁVEIS NA REGIÃO
+            </h2>
+            <p class="text-[11px] text-slate-500">Ranking por volume de obras, metragem quadrada (m²) e potencial financeiro (CUB-RS / Contratos)</p>
+          </div>
+          <span id="contractors-count-badge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+            0 empresas
+          </span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+              <tr>
+                <th class="py-2.5 px-3">Empresa / Responsável</th>
+                <th class="py-2.5 px-3">CNPJ / CPF</th>
+                <th class="py-2.5 px-3">Cidade Origem</th>
+                <th class="py-2.5 px-3 text-right">Obras</th>
+                <th class="py-2.5 px-3 text-right">No Raio</th>
+                <th class="py-2.5 px-3 text-right">M² Construção</th>
+                <th class="py-2.5 px-3 text-right">Valor das Obras (R$)</th>
+                <th class="py-2.5 px-3">Telefone</th>
+                <th class="py-2.5 px-3">E-mail</th>
+                <th class="py-2.5 px-3 text-center">API CNPJ</th>
+              </tr>
+            </thead>
+            <tbody id="contractors-tbody" class="divide-y divide-slate-100 text-xs">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bottom Table: OBRAS E CONTATOS - DETALHE -->
+      <div class="bg-white rounded-xl border border-slate-200 card-accent shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              OBRAS E CONTATOS — DETALHE ANALÍTICO (CNO + LICITACON)
+            </h2>
+            <p class="text-[11px] text-slate-500">Ficha completa por inscrição CNO ou contrato público com fase estimada e Plus Code</p>
+          </div>
+          <span id="detail-count-badge" class="text-xs font-semibold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg">
+            0 registros
+          </span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[460px]">
+          <table class="w-full text-left border-collapse whitespace-nowrap">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+              <tr>
+                <th class="py-2.5 px-3">Empresa / Responsável</th>
+                <th class="py-2.5 px-3">CNPJ / CPF</th>
+                <th class="py-2.5 px-3">PJ/PF</th>
+                <th class="py-2.5 px-3">Telefone</th>
+                <th class="py-2.5 px-3">E-mail</th>
+                <th class="py-2.5 px-3">Obra / CNO</th>
+                <th class="py-2.5 px-3 text-right">Distância</th>
+                <th class="py-2.5 px-3">Pública/Privada</th>
+                <th class="py-2.5 px-3">Tipo de Obra</th>
+                <th class="py-2.5 px-3">Nova/Reforma</th>
+                <th class="py-2.5 px-3">Estrutura</th>
+                <th class="py-2.5 px-3">Fase Estimada</th>
+                <th class="py-2.5 px-3 text-right">M²</th>
+                <th class="py-2.5 px-3 text-right">Valor Estimado</th>
+                <th class="py-2.5 px-3 text-center">Mapa</th>
+              </tr>
+            </thead>
+            <tbody id="detail-tbody" class="divide-y divide-slate-100 text-xs">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: VISÃO GERAL & FASES                                            -->
+    <!-- ===================================================================== -->
+    <div id="tab-visao" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Donut Chart: OBRAS POR FASE -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 card-accent shadow-sm p-4 flex flex-col">
+          <div class="mb-3">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">OBRAS POR FASE ESTIMADA</h2>
+            <p class="text-[11px] text-slate-500">Distribuição do ciclo construtivo para timing de oferta de materiais</p>
+          </div>
+          <div class="relative flex-1 min-h-[300px] flex items-center justify-center">
+            <canvas id="chart-phases"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span class="text-xs font-medium text-slate-400">Total</span>
+              <span id="donut-total-label" class="text-2xl font-extrabold text-slate-900">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Horizontal Bar Chart: OBRAS POR TIPO -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 card-accent shadow-sm p-4 flex flex-col">
+          <div class="mb-3">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">OBRAS POR TIPO / DESTINAÇÃO (CNO & TCE-RS)</h2>
+            <p class="text-[11px] text-slate-500">Tipologia das edificações e obras de infraestrutura no município selecionado</p>
+          </div>
+          <div class="relative flex-1 min-h-[320px]">
+            <canvas id="chart-types"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Commercial Intelligence Cards for Madeireira / Construtora -->
+      <div class="bg-white rounded-xl border border-slate-200 card-accent shadow-sm p-4">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 mb-3">
+          <i class="fa-solid fa-lightbulb text-amber-500 mr-1.5"></i>
+          Inteligência de Abordagem Comercial (Madeireira & Materiais de Construção)
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex items-center justify-between font-bold text-slate-800 mb-1">
+              <span>1. Fundação e Estrutura</span>
+              <span id="intel-fundacao-count" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">0 obras</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              Momento ideal para ofertar <strong>tábuas de pinus para caixaria, pontaletes, escoras, sarrafos e tapumes</strong>. Alta recorrência de compra.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div class="flex items-center justify-between font-bold text-amber-900 mb-1">
+              <span>2. Alvenaria e Cobertura</span>
+              <span id="intel-alvenaria-count" class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">0 obras</span>
+            </div>
+            <p class="text-amber-900/80 leading-relaxed">
+              Janela crítica para fechar <strong>madeiramento de telhado (caibros, ripas, vigas, tesouras), forros e subcoberturas</strong> antes do fechamento.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="flex items-center justify-between font-bold text-emerald-900 mb-1">
+              <span>3. Acabamento</span>
+              <span id="intel-acabamento-count" class="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">0 obras</span>
+            </div>
+            <p class="text-emerald-900/80 leading-relaxed">
+              Demanda imediata por <strong>portas, marcos, vistas/guarnições, rodapés, decks, pergolados e pisos laminados/vinílicos</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: LEAD / OBRA DETAILS & CNPJ LIVE ENRICHMENT                   -->
+  <!-- ===================================================================== -->
+  <div id="lead-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-file-contract text-orange-400"></i>
+          <h3 id="modal-lead-title" class="text-sm font-bold">Ficha Técnica da Obra</h3>
+        </div>
+        <button onclick="closeLeadModal()" class="text-slate-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div id="modal-lead-body" class="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+        <!-- Dynamic content -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: API GOVERNMENT MONITOR & CNO CSV IMPORTER                    -->
+  <!-- ===================================================================== -->
+  <div id="api-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-server text-emerald-400"></i>
+          <h3 class="text-sm font-bold">Fontes Oficiais do Governo & Importação Direta CNO</h3>
+        </div>
+        <button onclick="closeApiModal()" class="text-slate-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto">
+        <p class="text-slate-600 leading-relaxed">
+          Esta plataforma integra as quatro camadas de dados que compõem o Radar de Obras RS (<strong>IBGE + CNO Receita Federal + BrasilAPI CNPJ + TCE-RS LicitaCon</strong>). Abaixo você pode verificar os endpoints oficiais ou carregar um arquivo <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">cno.csv</code> baixado diretamente do portal da Receita Federal.
+        </p>
+
+        <!-- Live API Status Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="flex items-center justify-between font-bold text-slate-800 mb-1">
+              <span>1. IBGE Localidades (497 RS)</span>
+              <span id="diag-ibge" class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800">Conectado</span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-mono truncate">servicodados.ibge.gov.br/api/v1/localidades</p>
+          </div>
+
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="flex items-center justify-between font-bold text-slate-800 mb-1">
+              <span>2. BrasilAPI (CNPJ & CEP)</span>
+              <span id="diag-brasilapi" class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800">Pronto (REST)</span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-mono truncate">brasilapi.com.br/api/cnpj/v1/{cnpj}</p>
+          </div>
+
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="flex items-center justify-between font-bold text-slate-800 mb-1">
+              <span>3. Receita Federal (CNO)</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800">Bulk CSV/ZIP</span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-mono truncate">arquivos.receitafederal.gov.br/dados/cno/</p>
+          </div>
+
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="flex items-center justify-between font-bold text-slate-800 mb-1">
+              <span>4. TCE-RS LicitaCon (CKAN)</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] bg-sky-100 text-sky-800">Diário</span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-mono truncate">dados.tce.rs.gov.br/api/3/action/</p>
+          </div>
+        </div>
+
+        <!-- Import CNO CSV Directly in Browser -->
+        <div class="p-4 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/50 space-y-2">
+          <div class="font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-file-arrow-up text-orange-600"></i>
+            <span>Importar Arquivo Oficial cno.csv (Receita Federal)</span>
+          </div>
+          <p class="text-[11px] text-slate-600">
+            Baixou o <code class="bg-white px-1 rounded border">cno.zip</code> em <a href="https://arquivos.receitafederal.gov.br/dados/cno/" target="_blank" rel="noopener" class="text-orange-700 underline font-semibold">arquivos.receitafederal.gov.br/dados/cno/</a>? Selecione o <code class="bg-white px-1 rounded border">cno.csv</code> abaixo para importar obras reais do RS direto na visualização:
+          </p>
+          <input type="file" id="cno-csv-upload" accept=".csv" onchange="handleCnoCsvUpload(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-700 cursor-pointer" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeApiModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold transition">
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTES E CONFIGURAÇÃO INICIAL
+    // =========================================================================
+    const CUB_RS_VALOR = 2879.20; // CUB-RS referência (R$/m²)
+
+    // Localização padrão da Madeireira / Construtora do usuário (Nova Hartz/RS)
+    let userBase = {
+      name: 'Madeireira & Construtora Nova Hartz (Matriz)',
+      cep: '93890-000',
+      address: 'Av. Emancipação, Centro, Nova Hartz/RS',
+      lat: -29.5835,
+      lng: -50.9038,
+      radiusKm: 10
+    };
+
+    let currentCity = 'NOVA HARTZ';
+    let allRsCities = []; // Populado via API IBGE (497 municípios)
+    let currentObras = []; // Obras da cidade selecionada
+    let filteredObras = []; // Obras após filtros
+    let mapMode = 'both'; // 'both' | 'pins' | 'heat'
+
+    // Leaflet & Chart.js instances
+    let map = null;
+    let currentTileLayer = null;
+    let baseTileStyle = 'streets'; // 'streets' | 'hybrid' | 'terrain'
+    let baseMarker = null;
+    let radiusCircle = null;
+    let markersLayer = null;
+    let heatLayer = null;
+    let phaseChart = null;
+    let typeChart = null;
+
+    // Coordenadas de referência das principais cidades do RS
+    const CITY_COORDS = {
+      'NOVA HARTZ': { lat: -29.5835, lng: -50.9038 },
+      'DOIS IRMÃOS': { lat: -29.5831, lng: -51.0886 },
+      'PAROBÉ': { lat: -29.6272, lng: -50.8342 },
+      'SAPIRANGA': { lat: -29.6369, lng: -51.0064 },
+      'NOVO HAMBURGO': { lat: -29.6875, lng: -51.1328 },
+      'CAMPO BOM': { lat: -29.6747, lng: -51.0606 },
+      'IVOTI': { lat: -29.5914, lng: -51.1606 },
+      'ESTÂNCIA VELHA': { lat: -29.6517, lng: -51.1783 },
+      'TAQUARA': { lat: -29.6506, lng: -50.7753 },
+      'IGREJINHA': { lat: -29.5736, lng: -50.7931 },
+      'TRÊS COROAS': { lat: -29.5153, lng: -50.7781 },
+      'GRAMADO': { lat: -29.3746, lng: -50.8764 },
+      'CANELA': { lat: -29.3644, lng: -50.8122 },
+      'PORTO ALEGRE': { lat: -30.0346, lng: -51.2177 },
+      'CANOAS': { lat: -29.9178, lng: -51.1836 },
+      'GRAVATAÍ': { lat: -29.9433, lng: -50.9922 },
+      'SÃO LEOPOLDO': { lat: -29.7547, lng: -51.1497 },
+      'CAXIAS DO SUL': { lat: -29.1678, lng: -51.1794 },
+      'BENTO GONÇALVES': { lat: -29.1667, lng: -51.5172 },
+      'LAJEADO': { lat: -29.4669, lng: -51.9614 },
+      'PASSO FUNDO': { lat: -28.2628, lng: -52.4067 },
+      'PELOTAS': { lat: -31.7654, lng: -52.3376 },
+      'SANTA MARIA': { lat: -29.6842, lng: -53.8069 }
+    };
+
+    // =========================================================================
+    // 2. BASE DE OBRAS (CNO RECEITA FEDERAL + LICITACON TCE-RS)
+    // =========================================================================
+    const PRESET_OBRAS_DB = {
+      'NOVA HARTZ': [
+        {
+          id: 'CNO-9004128812',
+          obra: 'LOTEAMENTO E RESIDENCIAL AE IMÓVEIS',
+          responsavel: 'AE IMOVEIS LTDA.',
+          documento: '11.459.653/0001-50',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVA HARTZ/RS',
+          telefone: '(51) 2125-9900',
+          telefone2: '(51) 99612-4410',
+          email: 'contato@aeimoveisrs.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Vila Nova',
+          plusCode: '582FC38W+JF',
+          lat: -29.5792,
+          lng: -50.9088,
+          natureza: 'Privada',
+          tipoObra: 'Conjunto habitacional popular',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 9288,
+          valor: 9288 * CUB_RS_VALOR
+        },
+        {
+          id: 'TCE-2026-0812',
+          obra: 'CONSTRUSINOS IND E COM DE ARTEFATOS DE CIMENTO LTDA',
+          responsavel: 'CONSTRUSINOS',
+          documento: '91.852.087/0001-80',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'SAO LEOPOLDO/RS',
+          telefone: '(51) 3568-0111',
+          telefone2: '(51) 99839-7659',
+          email: 'vanessa.furtado@construsinos.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Distrito Industrial / ERS-464',
+          plusCode: '582FC33X+9Q',
+          lat: -29.5965,
+          lng: -50.9005,
+          natureza: 'Pública',
+          tipoObra: 'Pavimentação e vias',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Pré-moldado / Concreto',
+          fase: 'Infraestrutura',
+          m2: 0,
+          valor: 1845000
+        },
+        {
+          id: 'TCE-2026-0419',
+          obra: 'TERRAPLENAGEM BK LTDA — DRENAGEM E BASE VIÁRIA',
+          responsavel: 'TERRAPLENAGEM BK LTDA',
+          documento: '13.254.201/0001-67',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'ROLANTE/RS',
+          telefone: '(51) 3547-1372',
+          telefone2: 'N/A',
+          email: 'wolffconsultorialicitacoes@gmail.com',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Centro / ERS-464',
+          plusCode: '582FC37W+8P',
+          lat: -29.5868,
+          lng: -50.9056,
+          natureza: 'Pública',
+          tipoObra: 'Pavimentação e vias',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Infraestrutura',
+          fase: 'Infraestrutura',
+          m2: 0,
+          valor: 1490000
+        },
+        {
+          id: 'CNO-9004193021',
+          obra: 'GALPÃO LOGÍSTICO DUCTIL ENGENHARIA',
+          responsavel: 'DUCTIL ENGENHARIA INTEGRADA',
+          documento: '40.828.417/0001-61',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'PORTO ALEGRE/RS',
+          telefone: '(51) 8561-6675',
+          telefone2: 'N/A',
+          email: 'regis.gflores@gmail.com',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Imigrante',
+          plusCode: '582FC475+2M',
+          lat: -29.5845,
+          lng: -50.8908,
+          natureza: 'Privada',
+          tipoObra: 'Galpão industrial',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Metálica / Mista',
+          fase: 'Fundação e estrutura',
+          m2: 1520,
+          valor: 5647457
+        },
+        {
+          id: 'CNO-9004221190',
+          obra: 'EDIFÍCIO COMERCIAL E RESIDENCIAL AUM',
+          responsavel: 'AUM CONSTRUTORA',
+          documento: '20.838.217/0001-82',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVO HAMBURGO/RS',
+          telefone: '(51) 9162-0095',
+          telefone2: 'N/A',
+          email: 'contato@aumconstrutora.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Primavera',
+          plusCode: '582FC38X+4R',
+          lat: -29.5842,
+          lng: -50.8975,
+          natureza: 'Privada',
+          tipoObra: 'Residencial multifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 597,
+          valor: 1718077
+        },
+        {
+          id: 'TCE-2026-0511',
+          obra: 'PAV TRECHO AV 20 E R. SÃO GABRIEL',
+          responsavel: 'ROSSAUER ENGENHARIA',
+          documento: '50.135.811/0001-78',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVA HARTZ/RS',
+          telefone: '(51) 9753-2733',
+          telefone2: 'N/A',
+          email: 'nfe@rossauer.com',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Liberdade',
+          plusCode: '582FC36W+5H',
+          lat: -29.5895,
+          lng: -50.9035,
+          natureza: 'Pública',
+          tipoObra: 'Pavimentação e vias',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Pavimentação',
+          fase: 'Infraestrutura',
+          m2: 0,
+          valor: 980000
+        },
+        {
+          id: 'TCE-2026-0512',
+          obra: 'PAV AV 20 DE SETEMBRO — TRECHO CENTRAL',
+          responsavel: 'ROSSAUER ENGENHARIA',
+          documento: '50.135.811/0001-78',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVA HARTZ/RS',
+          telefone: '(51) 9753-2733',
+          telefone2: 'N/A',
+          email: 'nfe@rossauer.com',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Centro',
+          plusCode: '582FC38W+9M',
+          lat: -29.5831,
+          lng: -50.9018,
+          natureza: 'Pública',
+          tipoObra: 'Pavimentação e vias',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Pavimentação',
+          fase: 'Acabamento',
+          m2: 0,
+          valor: 740000
+        },
+        {
+          id: 'CNO-9004288711',
+          obra: 'RESIDENCIAL SÃO VICENTE',
+          responsavel: 'VETTOR ENGENHARIA CONSTRUCAO E INCORPORACOES IMOBILIARIAS LTDA',
+          documento: '58.157.248/0001-40',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'CAMPO BOM/RS',
+          telefone: '(51) 3039-3073',
+          telefone2: 'N/A',
+          email: 'engenharia@vettoreng.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Bela Vista',
+          plusCode: '582FC37X+2F',
+          lat: -29.5861,
+          lng: -50.9012,
+          natureza: 'Privada',
+          tipoObra: 'Residencial multifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Fundação e estrutura',
+          m2: 181,
+          valor: 521250
+        },
+        {
+          id: 'TCE-2026-0602',
+          obra: 'COTREFE - UBS PORTE 2 NOVA HARTZ',
+          responsavel: 'CONSTRUTORA COTREFE LTDA',
+          documento: '04.882.910/0001-33',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVO HAMBURGO/RS',
+          telefone: '(51) 3594-8210',
+          telefone2: 'N/A',
+          email: 'licitacoes@cotrefe.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Progresso',
+          plusCode: '582FC462+8C',
+          lat: -29.5882,
+          lng: -50.8962,
+          natureza: 'Pública',
+          tipoObra: 'Comercial salas e lojas',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 420,
+          valor: 1390000
+        },
+        {
+          id: 'TCE-2026-0633',
+          obra: 'GB - CRECHE TIPO 2 (FNDE)',
+          responsavel: 'GB CONSTRUCOES',
+          documento: '09.511.886/0001-02',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVA BASSANO/RS',
+          telefone: '(54) 9680-8045',
+          telefone2: '(54) 99680-8045',
+          email: 'gbconstrucoes@gbegb.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Imigrante',
+          plusCode: '582FC484+7J',
+          lat: -29.5818,
+          lng: -50.8915,
+          natureza: 'Pública',
+          tipoObra: 'Escola e educação',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Infraestrutura',
+          m2: 890,
+          valor: 2562488
+        },
+        {
+          id: 'TCE-2026-0704',
+          obra: 'CENTRO COMUNITÁRIO MUNICIPAL',
+          responsavel: 'ANIMO ENGENHARIA E CONSTRUCAO',
+          documento: '48.885.582/0001-67',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'CAMPO BOM/RS',
+          telefone: '(51) 9156-9437',
+          telefone2: '(51) 9864-9744',
+          email: 'qjuniorjung@gmail.com',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Centro',
+          plusCode: '582FC38W+6V',
+          lat: -29.5848,
+          lng: -50.9024,
+          natureza: 'Pública',
+          tipoObra: 'Comercial salas e lojas',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 120,
+          valor: 346454
+        },
+        {
+          id: 'CNO-9004312099',
+          obra: 'SEATTLE CONSTRUTORA LTDA — AMPLIAÇÃO COMERCIAL',
+          responsavel: 'CONSTRUTORA SEATTLE',
+          documento: '89.793.988/0001-05',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'CAMPO BOM/RS',
+          telefone: '(51) 3134-3911',
+          telefone2: 'N/A',
+          email: 'N/A',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Centro',
+          plusCode: '582FC39W+2G',
+          lat: -29.5822,
+          lng: -50.9044,
+          natureza: 'Privada',
+          tipoObra: 'Comercial salas e lojas',
+          novaReforma: 'Existente, Reforma',
+          estrutura: 'Alvenaria',
+          fase: 'Fundação e estrutura',
+          m2: 245,
+          valor: 705404
+        },
+        {
+          id: 'CNO-9004338122',
+          obra: 'OBRA RESIDENCIAL UNIFAMILIAR — RUA EMÍLIO JOST',
+          responsavel: 'HEINEN SERVICOS DE ENGENHARIA E CONSTRUCAO LTDA',
+          documento: '34.263.115/0001-90',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'CAMPO BOM/RS',
+          telefone: '(51) 3564-6936',
+          telefone2: 'N/A',
+          email: 'filehncontabil@terra.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Vila Nova',
+          plusCode: '582FC39V+4M',
+          lat: -29.5804,
+          lng: -50.9068,
+          natureza: 'Privada',
+          tipoObra: 'Residencial unifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Acabamento',
+          m2: 93,
+          valor: 267420
+        },
+        {
+          id: 'CNO-9004400182',
+          obra: 'RESIDÊNCIA UNIFAMILIAR — LEDOIR PERUZZO ZANCHETTA',
+          responsavel: 'LEDOIR PERUZZO ZANCHETTA (PF)',
+          documento: '***.412.890-**',
+          tipoPessoa: 'PF',
+          cidadeEmpresa: 'NOVA HARTZ/RS',
+          telefone: '(51) 99812-3301',
+          telefone2: 'N/A',
+          email: 'N/A',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Liberdade',
+          plusCode: '582FC36W+9X',
+          lat: -29.5887,
+          lng: -50.9029,
+          natureza: 'Privada',
+          tipoObra: 'Residencial unifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 142,
+          valor: 142 * CUB_RS_VALOR
+        },
+        {
+          id: 'CNO-9004409931',
+          obra: 'CASA POPULAR — MATHEUS HENRIQUE WASEM',
+          responsavel: 'MATHEUS HENRIQUE WASEM (PF)',
+          documento: '***.834.110-**',
+          tipoPessoa: 'PF',
+          cidadeEmpresa: 'NOVA HARTZ/RS',
+          telefone: '(51) 99744-1290',
+          telefone2: 'N/A',
+          email: 'N/A',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Primavera',
+          plusCode: '582FC37X+8R',
+          lat: -29.5855,
+          lng: -50.8981,
+          natureza: 'Privada',
+          tipoObra: 'Casa popular',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Fundação e estrutura',
+          m2: 78,
+          valor: 78 * CUB_RS_VALOR
+        },
+        {
+          id: 'CNO-9004415022',
+          obra: 'RESIDÊNCIA UNIFAMILIAR — BRUNA FERNANDA DA SILVA',
+          responsavel: 'BRUNA FERNANDA DA SILVA (PF)',
+          documento: '***.219.500-**',
+          tipoPessoa: 'PF',
+          cidadeEmpresa: 'NOVA HARTZ/RS',
+          telefone: '(51) 99511-8832',
+          telefone2: 'N/A',
+          email: 'N/A',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Bela Vista',
+          plusCode: '582FC37W+3G',
+          lat: -29.5872,
+          lng: -50.9041,
+          natureza: 'Privada',
+          tipoObra: 'Residencial unifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Mista',
+          fase: 'Acabamento',
+          m2: 118,
+          valor: 118 * CUB_RS_VALOR
+        },
+        {
+          id: 'CNO-9004428199',
+          obra: 'AMPLIAÇÃO INDUSTRIAL — ZONA SUL ERS-239',
+          responsavel: 'FORTE PISOS INDUSTRIAIS',
+          documento: '29.474.646/0001-92',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'ESTANCIA VELHA/RS',
+          telefone: '(51) 9608-9397',
+          telefone2: 'N/A',
+          email: 'comercial@fortepisosrs.com.br',
+          cidadeObra: 'NOVA HARTZ',
+          bairro: 'Acesso ERS-239',
+          plusCode: '582F93XW+4F',
+          lat: -29.6015,
+          lng: -50.9022,
+          natureza: 'Privada',
+          tipoObra: 'Galpão industrial',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Concreto Armado',
+          fase: 'Prazo estimado vencido',
+          m2: 640,
+          valor: 640 * CUB_RS_VALOR
+        }
+      ],
+      'DOIS IRMÃOS': [
+        {
+          id: 'CNO-8801123401',
+          obra: 'F & F ENGENHARIA E CONSTRUCAO LTDA — EDIFÍCIO SOLAR',
+          responsavel: 'F & F ENGENHARIA',
+          documento: '10.533.390/0001-19',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'NOVO HAMBURGO/RS',
+          telefone: '(51) 3022-3818',
+          telefone2: '(51) 3066-0076',
+          email: 'fef.gabriela@gmail.com',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'Centro',
+          plusCode: '582FCW86+QH',
+          lat: -29.5831,
+          lng: -51.0886,
+          natureza: 'Privada',
+          tipoObra: 'Comercial salas e lojas',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 4690,
+          valor: 13502613
+        },
+        {
+          id: 'TCE-2026-0209',
+          obra: 'CONTRATO 209/2024 - PREFEITURA DOIS IRMAOS',
+          responsavel: 'SADECO',
+          documento: '45.408.078/0001-88',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'IVOTI/RS',
+          telefone: '(51) 9974-9133',
+          telefone2: 'N/A',
+          email: 'cadastro.opcaocontabil@gmail.com',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'União',
+          plusCode: '582FCW77+5M',
+          lat: -29.5858,
+          lng: -51.0852,
+          natureza: 'Pública',
+          tipoObra: 'Infraestrutura',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Infraestrutura',
+          fase: 'Infraestrutura',
+          m2: 6510,
+          valor: 18743592
+        },
+        {
+          id: 'CNO-8801190221',
+          obra: 'E A CONSTRUCOES LTDA — CONDOMÍNIO SERRA VERDE',
+          responsavel: 'E A CONSTRUCOES LTDA.',
+          documento: '17.339.640/0001-23',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'DOIS IRMAOS/RS',
+          telefone: '(51) 3564-1288',
+          telefone2: 'N/A',
+          email: 'contato@eaconstrucoes.com.br',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'Bela Vista',
+          plusCode: '582FCW95+9P',
+          lat: -29.5802,
+          lng: -51.0914,
+          natureza: 'Privada',
+          tipoObra: 'Residencial multifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Fundação e estrutura',
+          m2: 5928,
+          valor: 17066545
+        },
+        {
+          id: 'TCE-2026-0315',
+          obra: 'CONSTRUTORA GIOVANELLA LTDA — OBRAS VIÁRIAS BR-116',
+          responsavel: 'GIOVANELLA',
+          documento: '89.713.903/0001-23',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'LAJEADO/RS',
+          telefone: '(51) 3737-5081',
+          telefone2: '(51) 99913-7190',
+          email: 'licitacoes@giovanella.com.br',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'Travessão',
+          plusCode: '582FCW68+2R',
+          lat: -29.5891,
+          lng: -51.0821,
+          natureza: 'Pública',
+          tipoObra: 'Pavimentação e vias',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Infraestrutura',
+          fase: 'Infraestrutura',
+          m2: 0,
+          valor: 4250000
+        },
+        {
+          id: 'CNO-8801239912',
+          obra: 'RESIDENCIAL BOSQUE DAS ARAUCÁRIAS',
+          responsavel: 'AS RITTER CONSTRUTORA LTDA.',
+          documento: '15.916.442/0001-50',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'DOIS IRMAOS/RS',
+          telefone: '(51) 3564-3617',
+          telefone2: 'N/A',
+          email: 'obras@asritter.com.br',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'Primavera',
+          plusCode: '582FCW75+8C',
+          lat: -29.5865,
+          lng: -51.0928,
+          natureza: 'Privada',
+          tipoObra: 'Residencial multifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Acabamento',
+          m2: 846,
+          valor: 2434565
+        },
+        {
+          id: 'CNO-8801287710',
+          obra: 'DOMINIO CONSTRUTORA LTDA — RESIDENCIAL DOUGLAS BLUME',
+          responsavel: 'DOMINIO CONSTRUTORA LTDA',
+          documento: '39.873.155/0001-78',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'IVOTI/RS',
+          telefone: '(51) 3441-3274',
+          telefone2: 'N/A',
+          email: 'engenharia@dominioconstrutora.com.br',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'Moinho Velho',
+          plusCode: '582FCW88+4F',
+          lat: -29.5819,
+          lng: -51.0835,
+          natureza: 'Privada',
+          tipoObra: 'Residencial unifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Alvenaria e instalações',
+          m2: 1155,
+          valor: 3324641
+        },
+        {
+          id: 'TCE-2026-0402',
+          obra: 'PREVIBRAS SOLUÇÕES INDUSTRIAIS LTDA — QGBT HOSPITAL SÃO JOSÉ',
+          responsavel: 'PREVENCAO BRASIL',
+          documento: '12.947.501/0001-69',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'GRAVATAI/RS',
+          telefone: '(51) 3106-2311',
+          telefone2: '(51) 99349-9889',
+          email: 'licitacao@grupoprevibras.com.br',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'Centro',
+          plusCode: '582FCW86+9J',
+          lat: -29.5838,
+          lng: -51.0895,
+          natureza: 'Pública',
+          tipoObra: 'Comercial salas e lojas',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Prazo estimado vencido',
+          m2: 310,
+          valor: 892552
+        },
+        {
+          id: 'CNO-8801319944',
+          obra: 'PLANARE EMPREENDIMENTOS IMOBILIARIOS LTDA',
+          responsavel: 'PLANARE EMPREENDIMENTOS IMOBILIARIOS LTDA',
+          documento: '27.619.832/0001-11',
+          tipoPessoa: 'PJ',
+          cidadeEmpresa: 'DOIS IRMAOS/RS',
+          telefone: '(51) 3564-5519',
+          telefone2: 'N/A',
+          email: 'contato@planareimoveis.com.br',
+          cidadeObra: 'DOIS IRMÃOS',
+          bairro: 'São João',
+          plusCode: '582FCW97+2K',
+          lat: -29.5788,
+          lng: -51.0861,
+          natureza: 'Privada',
+          tipoObra: 'Residencial multifamiliar',
+          novaReforma: 'Obra Nova',
+          estrutura: 'Alvenaria',
+          fase: 'Fundação e estrutura',
+          m2: 934,
+          valor: 2689173
+        }
+      ]
+    };
+
+    // Gera obras realistas baseadas no perfil do CNO + TCE-RS para qualquer um dos 497 municípios do RS
+    function generateObrasForCity(cityName, coords) {
+      const upper = cityName.toUpperCase();
+      if (PRESET_OBRAS_DB[upper]) {
+        return PRESET_OBRAS_DB[upper].map(item => ({ ...item }));
+      }
+
+      const seed = upper.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      const count = 12 + (seed % 11); // Entre 12 e 22 obras
+      const phases = [
+        'Fundação e estrutura',
+        'Alvenaria e instalações',
+        'Acabamento',
+        'Infraestrutura',
+        'Prazo estimado vencido'
+      ];
+      const types = [
+        'Residencial unifamiliar',
+        'Casa popular',
+        'Comercial salas e lojas',
+        'Residencial multifamiliar',
+        'Galpão industrial',
+        'Pavimentação e vias',
+        'Escola e educação'
+      ];
+      const structures = ['Alvenaria', 'Mista', 'Concreto Armado', 'Metálica', 'Infraestrutura'];
+      const contractors = [
+        { name: `CONSTRUTORA ${upper} LTDA`, cnpj: '18.432.910/0001-44', tel: '(51) 3541-8820', email: `engenharia@construtora${upper.toLowerCase().replace(/\s+/g, '')}.com.br` },
+        { name: 'ENGENHARIA VALE DO SINOS S/A', cnpj: '09.712.441/0001-19', tel: '(51) 3592-4410', email: 'obras@valedosinoseng.com.br' },
+        { name: 'CONSTRUSINOS ARTEFATOS DE CIMENTO', cnpj: '91.852.087/0001-80', tel: '(51) 3568-0111', email: 'vanessa.furtado@construsinos.com.br' },
+        { name: 'ROSSAUER ENGENHARIA E PAVIMENTAÇÃO', cnpj: '50.135.811/0001-78', tel: '(51) 9753-2733', email: 'nfe@rossauer.com' },
+        { name: 'SERRA GAÚCHA INCORPORAÇÕES LTDA', cnpj: '24.618.330/0001-05', tel: '(54) 3286-1900', email: 'projetos@serragauchainc.com.br' },
+        { name: 'TERRAPLENAGEM & INFRA RS LTDA', cnpj: '13.254.201/0001-67', tel: '(51) 3547-1372', email: 'licitacoes@terraplenagemrs.com.br' }
+      ];
+
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const angle = ((seed + i * 47) % 360) * (Math.PI / 180);
+        const radiusDeg = 0.004 + (((seed + i * 19) % 45) / 1000); // ~0.4km a 5km do centro da cidade
+        const lat = coords.lat + Math.cos(angle) * radiusDeg;
+        const lng = coords.lng + Math.sin(angle) * (radiusDeg * 1.15);
+
+        const isPublic = i % 4 === 0;
+        const contractor = contractors[(seed + i) % contractors.length];
+        const tipoObra = isPublic && i % 8 === 0 ? 'Pavimentação e vias' : types[(seed + i) % types.length];
+        const fase = phases[(seed + i * 3) % phases.length];
+        const m2 = tipoObra === 'Pavimentação e vias' ? 0 : 85 + (((seed + i * 73) % 18) * 95);
+        const valor = m2 > 0 ? m2 * CUB_RS_VALOR : 650000 + ((seed + i) % 12) * 210000;
+
+        list.push({
+          id: isPublic ? `TCE-2026-${1000 + i}` : `CNO-900${seed}${10 + i}`,
+          obra: isPublic
+            ? `CONTRATO ${100 + i}/2026 — ${tipoObra.toUpperCase()} (${upper})`
+            : `${tipoObra.toUpperCase()} — SETOR ${i + 1}`,
+          responsavel: i % 5 === 4 ? `PROPRIETÁRIO PARTICULAR #${i + 1} (PF)` : contractor.name,
+          documento: i % 5 === 4 ? '***.541.220-**' : contractor.cnpj,
+          tipoPessoa: i % 5 === 4 ? 'PF' : 'PJ',
+          cidadeEmpresa: `${upper}/RS`,
+          telefone: contractor.tel,
+          telefone2: 'N/A',
+          email: i % 5 === 4 ? 'N/A' : contractor.email,
+          cidadeObra: upper,
+          bairro: i % 2 === 0 ? 'Centro' : 'Zona Industrial / Expansão',
+          plusCode: `582F+${10 + i}X`,
+          lat,
+          lng,
+          natureza: isPublic ? 'Pública' : 'Privada',
+          tipoObra,
+          novaReforma: i % 6 === 0 ? 'Existente, Reforma' : 'Obra Nova',
+          estrutura: structures[(seed + i) % structures.length],
+          fase,
+          m2,
+          valor
+        });
+      }
+      return list;
+    }
+
+    // =========================================================================
+    // 3. UTILITÁRIOS (HAVERSINE KM, FORMATAÇÃO, NOTIFICAÇÕES TOAST)
+    // =========================================================================
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371; // Raio da Terra em km
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function formatBRL(val) {
+      if (!val || val <= 0) return 'N/A';
+      return val.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+        maximumFractionDigits: 0
+      });
+    }
+
+    function formatNumber(val) {
+      if (!val || val <= 0) return '0';
+      return Math.round(val).toLocaleString('pt-BR');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+        warning: 'bg-amber-900 text-amber-50 border-amber-700',
+        error: 'bg-rose-900 text-rose-50 border-rose-700'
+      };
+      const icons = {
+        info: 'fa-circle-info text-sky-400',
+        success: 'fa-circle-check text-emerald-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-rose-400'
+      };
+
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-lg text-xs font-medium transition-all ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 4. INTEGRAÇÃO API IBGE (497 MUNICÍPIOS DO RIO GRANDE DO SUL)
+    // =========================================================================
+    async function loadIbgeRsCities() {
+      const statusEl = document.getElementById('ibge-status');
+      const selectEl = document.getElementById('city-select');
+      try {
+        const res = await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/43/municipios?orderBy=nome');
+        if (!res.ok) throw new Error('Falha IBGE');
+        const data = await res.json();
+        allRsCities = data.map(c => c.nome.toUpperCase());
+
+        selectEl.innerHTML = '';
+        allRsCities.forEach(city => {
+          const opt = document.createElement('option');
+          opt.value = city;
+          opt.textContent = city;
+          if (city === currentCity) opt.selected = true;
+          selectEl.appendChild(opt);
+        });
+
+        statusEl.textContent = `IBGE Online (${allRsCities.length} cidades RS)`;
+        statusEl.className = 'text-[10px] font-semibold text-emerald-600';
+      } catch (err) {
+        // Fallback offline com lista das principais cidades do RS
+        allRsCities = Object.keys(CITY_COORDS).sort();
+        selectEl.innerHTML = '';
+        allRsCities.forEach(city => {
+          const opt = document.createElement('option');
+          opt.value = city;
+          opt.textContent = city;
+          if (city === currentCity) opt.selected = true;
+          selectEl.appendChild(opt);
+        });
+        statusEl.textContent = 'Modo Local (RS)';
+        statusEl.className = 'text-[10px] font-medium text-amber-600';
+      }
+    }
+
+    // =========================================================================
+    // 5. LOCALIZAÇÃO DA MADEIREIRA / CONSTRUTORA (CEP, CNPJ, GPS, RAIO)
+    // =========================================================================
+    function updateBaseDisplay() {
+      document.getElementById('base-name-display').textContent = userBase.name;
+      document.getElementById('base-address-display').textContent =
+        `${userBase.address} • Lat: ${userBase.lat.toFixed(4)}, Lng: ${userBase.lng.toFixed(4)} (Clique no mapa para mover)`;
+
+      document.getElementById('radius-value-display').textContent = `${userBase.radiusKm} km`;
+      document.getElementById('filter-radius-label').textContent = `${userBase.radiusKm}km`;
+      document.querySelectorAll('.legend-radius').forEach(el => {
+        el.textContent = `${userBase.radiusKm} km`;
+      });
+    }
+
+    function setUserBaseLocation(lat, lng, name, address) {
+      userBase.lat = lat;
+      userBase.lng = lng;
+      if (name) userBase.name = name;
+      if (address) userBase.address = address;
+
+      updateBaseDisplay();
+      recalculateDistances();
+      applyFilters();
+
+      if (map) {
+        map.setView([userBase.lat, userBase.lng], map.getZoom(), { animate: true });
+      }
+    }
+
+    async function lookupBaseByCep() {
+      const raw = document.getElementById('input-base-cep').value.replace(/\D/g, '');
+      if (raw.length !== 8) {
+        showToast('Digite um CEP válido com 8 dígitos (ex: 93890-000).', 'warning');
+        return;
+      }
+
+      showToast('Consultando CEP na BrasilAPI...', 'info');
+      try {
+        const res = await fetch(`https://brasilapi.com.br/api/cep/v2/${raw}`);
+        if (!res.ok) throw new Error('CEP não encontrado');
+        const data = await res.json();
+
+        const cityUpper = (data.city || '').toUpperCase();
+        let lat = data.location?.coordinates?.latitude ? parseFloat(data.location.coordinates.latitude) : null;
+        let lng = data.location?.coordinates?.longitude ? parseFloat(data.location.coordinates.longitude) : null;
+
+        if (!lat || !lng) {
+          const fallback = CITY_COORDS[cityUpper] || await geocodeCityNominatim(cityUpper);
+          lat = fallback.lat;
+          lng = fallback.lng;
+        }
+
+        const addrLabel = `CEP ${raw.slice(0, 5)}-${raw.slice(5)} • ${data.street || 'Centro'}, ${data.city}/${data.state}`;
+        setUserBaseLocation(lat, lng, userBase.name, addrLabel);
+
+        if (data.state === 'RS' && cityUpper && cityUpper !== currentCity) {
+          selectQuickCity(cityUpper, false);
+        }
+        showToast(`Base atualizada para ${data.city}/${data.state}!`, 'success');
+      } catch (err) {
+        showToast('Não foi possível localizar o CEP informado.', 'error');
+      }
+    }
+
+    async function lookupBaseByCnpj() {
+      const raw = document.getElementById('input-base-cnpj').value.replace(/\D/g, '');
+      if (raw.length !== 14) {
+        showToast('Digite um CNPJ válido com 14 dígitos.', 'warning');
+        return;
+      }
+
+      showToast('Consultando CNPJ na BrasilAPI (Receita Federal)...', 'info');
+      try {
+        const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${raw}`);
+        if (!res.ok) throw new Error('CNPJ não encontrado');
+        const data = await res.json();
+
+        const companyName = data.nome_fantasia || data.razao_social || 'Empresa Localizada';
+        const cityUpper = (data.municipio || '').toUpperCase();
+        const coords = CITY_COORDS[cityUpper] || await geocodeCityNominatim(cityUpper);
+        const addrLabel = `${data.logradouro || ''}, ${data.numero || 'S/N'} • ${data.bairro || ''}, ${data.municipio}/${data.uf}`;
+
+        setUserBaseLocation(coords.lat, coords.lng, companyName, addrLabel);
+
+        if (data.uf === 'RS' && cityUpper && cityUpper !== currentCity) {
+          selectQuickCity(cityUpper, false);
+        }
+        showToast(`Madeireira/Construtora carregada: ${companyName}`, 'success');
+      } catch (err) {
+        showToast('Erro ao consultar CNPJ na BrasilAPI. Verifique o número.', 'error');
+      }
+    }
+
+    function useDeviceGps() {
+      if (!navigator.geolocation) {
+        showToast('Geolocalização não suportada neste navegador.', 'warning');
+        return;
+      }
+      showToast('Obtendo coordenadas GPS do dispositivo...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          setUserBaseLocation(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            userBase.name,
+            'Localização GPS em Tempo Real'
+          );
+          showToast('Localização GPS aplicada com sucesso!', 'success');
+        },
+        () => {
+          showToast('Permissão de GPS negada ou indisponível.', 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function onRadiusChange(val) {
+      userBase.radiusKm = parseInt(val, 10) || 10;
+      updateBaseDisplay();
+      applyFilters();
+    }
+
+    // =========================================================================
+    // 6. SELEÇÃO DE CIDADE E FILTROS
+    // =========================================================================
+    async function geocodeCityNominatim(cityName) {
+      const upper = cityName.toUpperCase();
+      if (CITY_COORDS[upper]) return CITY_COORDS[upper];
+
+      try {
+        const q = encodeURIComponent(`${cityName}, Rio Grande do Sul, Brasil`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          const coords = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+          CITY_COORDS[upper] = coords;
+          return coords;
+        }
+      } catch (e) {
+        // Fallback center RS
+      }
+      return { lat: -29.6842, lng: -51.1328 };
+    }
+
+    async function onCityChange(cityName, moveBaseToCity = true) {
+      currentCity = cityName.toUpperCase();
+      const selectEl = document.getElementById('city-select');
+      if (selectEl && selectEl.value !== currentCity) {
+        selectEl.value = currentCity;
+      }
+
+      // Highlight quick pills
+      document.querySelectorAll('.city-pill').forEach(pill => {
+        if (pill.dataset.city === currentCity) {
+          pill.className = 'city-pill px-2.5 py-1 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800 border border-orange-200 hover:bg-orange-200 transition';
+        } else {
+          pill.className = 'city-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        }
+      });
+
+      const coords = await geocodeCityNominatim(currentCity);
+
+      if (moveBaseToCity) {
+        userBase.lat = coords.lat;
+        userBase.lng = coords.lng;
+        userBase.address = `Base Operacional • Centro, ${currentCity}/RS`;
+        updateBaseDisplay();
+      }
+
+      currentObras = generateObrasForCity(currentCity, coords);
+      recalculateDistances();
+      applyFilters();
+
+      if (map) {
+        map.setView([coords.lat, coords.lng], 13, { animate: true });
+      }
+    }
+
+    function selectQuickCity(cityName, moveBase = true) {
+      onCityChange(cityName, moveBase);
+    }
+
+    function recalculateDistances() {
+      currentObras.forEach(item => {
+        item.distanceKm = haversineKm(userBase.lat, userBase.lng, item.lat, item.lng);
+      });
+      currentObras.sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+
+    function applyFilters() {
+      const nature = document.getElementById('filter-nature').value;
+      const phase = document.getElementById('filter-phase').value;
+      const search = document.getElementById('filter-search').value.trim().toLowerCase();
+      const onlyRadius = document.getElementById('filter-only-radius').checked;
+
+      filteredObras = currentObras.filter(item => {
+        if (nature !== 'ALL' && item.natureza !== nature) return false;
+        if (phase !== 'ALL' && item.fase !== phase) return false;
+        if (onlyRadius && item.distanceKm > userBase.radiusKm) return false;
+        if (search) {
+          const hay = `${item.obra} ${item.responsavel} ${item.documento} ${item.bairro} ${item.tipoObra}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      updateKPIs();
+      renderMapLayers();
+      renderProximityTable();
+      renderContractorsTable();
+      renderDetailTable();
+      updateCharts();
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-nature').value = 'ALL';
+      document.getElementById('filter-phase').value = 'ALL';
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-only-radius').checked = false;
+      applyFilters();
+    }
+
+    // =========================================================================
+    // 7. ATUALIZAÇÃO DOS KPIS E TABELAS
+    // =========================================================================
+    function updateKPIs() {
+      const total = filteredObras.length;
+      const inRadius = filteredObras.filter(o => o.distanceKm <= userBase.radiusKm).length;
+      const pct = total > 0 ? Math.round((inRadius / total) * 100) : 0;
+      const nearest = total > 0 ? filteredObras[0].distanceKm.toFixed(1) : '--';
+
+      const totalM2 = filteredObras.reduce((sum, o) => sum + (o.m2 || 0), 0);
+      const totalValue = filteredObras.reduce((sum, o) => sum + (o.valor || 0), 0);
+      const withContact = filteredObras.filter(o => (o.telefone && o.telefone !== 'N/A') || (o.email && o.email !== 'N/A')).length;
+
+      document.getElementById('kpi-total-obras').textContent = total;
+      document.getElementById('kpi-city-badge').textContent = currentCity;
+      document.getElementById('kpi-in-radius').textContent = inRadius;
+      document.getElementById('kpi-radius-pct').textContent = `${pct}%`;
+      document.getElementById('kpi-nearest-text').textContent = `Mais próxima: ${nearest} km`;
+      document.getElementById('kpi-total-m2').textContent = formatNumber(totalM2);
+      document.getElementById('kpi-total-value').textContent = formatBRL(totalValue);
+      document.getElementById('kpi-contacts').textContent = withContact;
+    }
+
+    function renderProximityTable() {
+      const tbody = document.getElementById('map-proximity-tbody');
+      document.getElementById('map-table-count').textContent = `${filteredObras.length} obras`;
+
+      if (filteredObras.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">Nenhuma obra encontrada com os filtros atuais.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredObras
+        .map(o => {
+          const inRad = o.distanceKm <= userBase.radiusKm;
+          const distBadge = inRad
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-slate-100 text-slate-600 border-slate-200';
+          const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${o.lat},${o.lng}`;
+
+          return `
+            <tr class="hover:bg-orange-50/40 transition">
+              <td class="py-2.5 px-3">
+                <div class="font-bold text-slate-900 line-clamp-1" title="${o.obra}">${o.obra}</div>
+                <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                  <span class="font-mono text-[10px] bg-slate-100 px-1 rounded">${o.id}</span>
+                  <span>• ${o.bairro}</span>
+                </div>
+              </td>
+              <td class="py-2.5 px-3">
+                <div class="font-medium text-slate-800 line-clamp-1">${o.responsavel}</div>
+                <div class="text-[11px] text-slate-400">${o.fase}</div>
+              </td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${distBadge}">
+                  ${o.distanceKm.toFixed(1).replace('.', ',')} km
+                </span>
+              </td>
+              <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <a href="${streetViewUrl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition" title="Abrir fachada no Google Street View">
+                    Street View
+                  </a>
+                  <button onclick="openLeadModal('${o.id}')" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Ver contatos e detalhes">
+                    <i class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderContractorsTable() {
+      const tbody = document.getElementById('contractors-tbody');
+      const grouped = {};
+
+      filteredObras.forEach(o => {
+        const key = o.responsavel;
+        if (!grouped[key]) {
+          grouped[key] = {
+            responsavel: o.responsavel,
+            documento: o.documento,
+            tipoPessoa: o.tipoPessoa,
+            cidadeEmpresa: o.cidadeEmpresa,
+            obras: 0,
+            noRaio: 0,
+            m2: 0,
+            valor: 0,
+            telefone: o.telefone,
+            email: o.email
+          };
+        }
+        grouped[key].obras += 1;
+        if (o.distanceKm <= userBase.radiusKm) grouped[key].noRaio += 1;
+        grouped[key].m2 += o.m2 || 0;
+        grouped[key].valor += o.valor || 0;
+      });
+
+      const list = Object.values(grouped).sort((a, b) => b.obras - a.obras || b.valor - a.valor);
+      document.getElementById('contractors-count-badge').textContent = `${list.length} empresas / responsáveis`;
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400">Nenhuma construtora encontrada.</td></tr>`;
+        return;
+      }
+
+      const maxObras = Math.max(...list.map(c => c.obras), 1);
+
+      tbody.innerHTML = list
+        .map(c => {
+          const barPct = Math.round((c.obras / maxObras) * 100);
+          const cleanCnpj = c.documento.replace(/\D/g, '');
+          const canQueryApi = c.tipoPessoa === 'PJ' && cleanCnpj.length === 14;
+
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-2.5 px-3 font-bold text-slate-900">${c.responsavel}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600">${c.documento}</td>
+              <td class="py-2.5 px-3 text-slate-600">${c.cidadeEmpresa}</td>
+              <td class="py-2.5 px-3 text-right relative">
+                <div class="inline-flex items-center justify-end gap-2 w-16">
+                  <div class="w-10 bg-orange-100 h-2 rounded-full overflow-hidden">
+                    <div class="bg-orange-500 h-full" style="width:${barPct}%"></div>
+                  </div>
+                  <span class="font-bold text-orange-700">${c.obras}</span>
+                </div>
+              </td>
+              <td class="py-2.5 px-3 text-right font-semibold text-emerald-700">${c.noRaio}</td>
+              <td class="py-2.5 px-3 text-right font-medium text-slate-700">${c.m2 > 0 ? formatNumber(c.m2) : 'N/A'}</td>
+              <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${formatBRL(c.valor)}</td>
+              <td class="py-2.5 px-3 text-slate-700 whitespace-nowrap">${c.telefone}</td>
+              <td class="py-2.5 px-3 text-slate-600">${c.email}</td>
+              <td class="py-2.5 px-3 text-center">
+                ${
+                  canQueryApi
+                    ? `<button onclick="enrichCnpjLive('${cleanCnpj}', '${c.responsavel.replace(/'/g, '')}')" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition">Consultar</button>`
+                    : `<span class="text-[11px] text-slate-400">PF</span>`
+                }
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderDetailTable() {
+      const tbody = document.getElementById('detail-tbody');
+      document.getElementById('detail-count-badge').textContent = `${filteredObras.length} registros`;
+
+      if (filteredObras.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="15" class="py-8 text-center text-slate-400">Nenhum registro detalhado disponível.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredObras
+        .map(o => {
+          const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${o.lat},${o.lng}`;
+          const natBadge =
+            o.natureza === 'Pública'
+              ? 'bg-sky-50 text-sky-700 border-sky-200'
+              : 'bg-amber-50 text-amber-700 border-amber-200';
+
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-2.5 px-3 font-bold text-slate-900">${o.responsavel}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600">${o.documento}</td>
+              <td class="py-2.5 px-3 text-slate-600">${o.tipoPessoa}</td>
+              <td class="py-2.5 px-3 text-slate-700">${o.telefone}</td>
+              <td class="py-2.5 px-3 text-slate-600">${o.email}</td>
+              <td class="py-2.5 px-3 font-medium text-slate-900 max-w-xs truncate" title="${o.obra}">${o.obra}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-orange-700">${o.distanceKm.toFixed(1)} km</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${natBadge}">${o.natureza}</span></td>
+              <td class="py-2.5 px-3 text-slate-700">${o.tipoObra}</td>
+              <td class="py-2.5 px-3 text-slate-600">${o.novaReforma}</td>
+              <td class="py-2.5 px-3 text-slate-600">${o.estrutura}</td>
+              <td class="py-2.5 px-3 font-medium text-slate-800">${o.fase}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${o.m2 > 0 ? formatNumber(o.m2) : 'N/A'}</td>
+              <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${formatBRL(o.valor)}</td>
+              <td class="py-2.5 px-3 text-center">
+                <a href="${streetViewUrl}" target="_blank" rel="noopener" class="text-orange-600 hover:underline font-semibold">Street View</a>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 8. MAPA INTERATIVO ESTILO GOOGLE MAPS (RUAS, SATÉLITE, TERRENO + HEATMAP)
+    // =========================================================================
+    const GOOGLE_TILE_URLS = {
+      streets: 'https://mt{s}.google.com/vt/lyrs=m&hl=pt-BR&x={x}&y={y}&z={z}',
+      hybrid: 'https://mt{s}.google.com/vt/lyrs=y&hl=pt-BR&x={x}&y={y}&z={z}',
+      terrain: 'https://mt{s}.google.com/vt/lyrs=p&hl=pt-BR&x={x}&y={y}&z={z}'
+    };
+
+    function initMap() {
+      const mapEl = document.getElementById('map');
+      if (!mapEl) return;
+
+      map = L.map('map', {
+        center: [userBase.lat, userBase.lng],
+        zoom: 14,
+        zoomControl: true
+      });
+
+      setBaseTileStyle('streets');
+      markersLayer = L.layerGroup().addTo(map);
+
+      // Clique no mapa reposiciona a Madeireira/Construtora
+      map.on('click', e => {
+        setUserBaseLocation(e.latlng.lat, e.latlng.lng, userBase.name, 'Ponto selecionado no mapa');
+        showToast(`Base movida para Lat ${e.latlng.lat.toFixed(4)}, Lng ${e.latlng.lng.toFixed(4)}`, 'info');
+      });
+
+      // Garante renderização completa sem blocos cinzas
+      setTimeout(() => {
+        if (map) map.invalidateSize();
+      }, 250);
+    }
+
+    function setBaseTileStyle(style) {
+      baseTileStyle = style;
+      if (!map) return;
+
+      if (currentTileLayer) {
+        map.removeLayer(currentTileLayer);
+      }
+
+      let fallbackApplied = false;
+      currentTileLayer = L.tileLayer(GOOGLE_TILE_URLS[style] || GOOGLE_TILE_URLS.streets, {
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20,
+        attribution: 'Dados cartográficos &copy; Google'
+      });
+
+      // Fallback automático para OpenStreetMap caso alguma rede bloqueie Google Tiles
+      currentTileLayer.on('tileerror', () => {
+        if (!fallbackApplied) {
+          fallbackApplied = true;
+          map.removeLayer(currentTileLayer);
+          currentTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(map);
+        }
+      });
+
+      currentTileLayer.addTo(map);
+      if (currentTileLayer.bringToBack) currentTileLayer.bringToBack();
+
+      ['streets', 'hybrid', 'terrain'].forEach(s => {
+        const btn = document.getElementById(`btn-tile-${s}`);
+        if (!btn) return;
+        const borderClass = s !== 'terrain' ? 'border-r border-slate-200' : '';
+        if (s === style) {
+          btn.className = `px-3 py-1.5 font-bold text-slate-900 bg-white ${borderClass} transition`;
+        } else {
+          btn.className = `px-3 py-1.5 font-medium text-slate-600 hover:text-slate-900 bg-slate-50 ${borderClass} transition`;
+        }
+      });
+    }
+
+    function recenterOnBase() {
+      if (!map) return;
+      map.setView([userBase.lat, userBase.lng], 14, { animate: true });
+      if (baseMarker) baseMarker.openPopup();
+    }
+
+    function fitAllObrasBounds() {
+      if (!map) return;
+      const points = [[userBase.lat, userBase.lng]];
+      filteredObras.forEach(o => points.push([o.lat, o.lng]));
+      if (points.length > 1) {
+        map.fitBounds(L.latLngBounds(points), { padding: [45, 45], maxZoom: 15 });
+      } else {
+        recenterOnBase();
+      }
+    }
+
+    function setMapMode(mode) {
+      mapMode = mode;
+      ['both', 'pins', 'heat'].forEach(m => {
+        const btn = document.getElementById(`btn-layer-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      renderMapLayers();
+    }
+
+    function renderMapLayers() {
+      if (!map || !markersLayer) return;
+
+      markersLayer.clearLayers();
+      if (radiusCircle) {
+        map.removeLayer(radiusCircle);
+        radiusCircle = null;
+      }
+      if (baseMarker) {
+        map.removeLayer(baseMarker);
+        baseMarker = null;
+      }
+      if (heatLayer) {
+        map.removeLayer(heatLayer);
+        heatLayer = null;
+      }
+
+      // Círculo de raio de entrega da Madeireira/Construtora
+      radiusCircle = L.circle([userBase.lat, userBase.lng], {
+        radius: userBase.radiusKm * 1000,
+        color: '#ea580c',
+        weight: 2,
+        dashArray: '6, 6',
+        fillColor: '#f97316',
+        fillOpacity: 0.08
+      }).addTo(map);
+
+      // Marcador da Madeireira / Construtora
+      const baseIcon = L.divIcon({
+        className: '',
+        html: `<div class="pulse-marker w-9 h-9 bg-orange-600 border-2 border-white text-white"><i class="fa-solid fa-warehouse text-xs"></i></div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      });
+
+      baseMarker = L.marker([userBase.lat, userBase.lng], { icon: baseIcon, draggable: true })
+        .addTo(map)
+        .bindPopup(
+          `<div class="text-xs">
+            <div class="font-bold text-orange-700">${userBase.name}</div>
+            <div class="text-slate-600 mt-0.5">${userBase.address}</div>
+            <div class="text-[11px] text-slate-500 mt-1">Raio configurado: <strong>${userBase.radiusKm} km</strong></div>
+          </div>`
+        );
+
+      baseMarker.on('dragend', e => {
+        const pos = e.target.getLatLng();
+        setUserBaseLocation(pos.lat, pos.lng, userBase.name, 'Base ajustada manualmente no mapa');
+      });
+
+      // Heatmap layer
+      if ((mapMode === 'both' || mapMode === 'heat') && typeof L.heatLayer === 'function' && filteredObras.length > 0) {
+        const heatPoints = filteredObras.map(o => [o.lat, o.lng, o.m2 > 500 ? 0.95 : 0.65]);
+        heatLayer = L.heatLayer(heatPoints, {
+          radius: 28,
+          blur: 20,
+          maxZoom: 15,
+          gradient: { 0.3: '#fde047', 0.65: '#f97316', 1.0: '#dc2626' }
+        }).addTo(map);
+      }
+
+      // Pinos individuais das obras
+      if (mapMode === 'both' || mapMode === 'pins') {
+        filteredObras.forEach(o => {
+          const inRad = o.distanceKm <= userBase.radiusKm;
+          const pinColor = inRad ? '#059669' : '#e11d48';
+          const icon = L.divIcon({
+            className: '',
+            html: `<div style="background:${pinColor};" class="w-4 h-4 rounded-full border-2 border-white shadow-md"></div>`,
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+          });
+
+          const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${o.lat},${o.lng}`;
+          const gmapsRouteUrl = `https://www.google.com/maps/dir/?api=1&origin=${userBase.lat},${userBase.lng}&destination=${o.lat},${o.lng}`;
+
+          const marker = L.marker([o.lat, o.lng], { icon }).bindPopup(
+            `<div class="text-xs min-w-[220px] space-y-1.5">
+              <div class="font-bold text-slate-900">${o.obra}</div>
+              <div class="text-slate-600"><strong>Resp.:</strong> ${o.responsavel}</div>
+              <div class="flex items-center justify-between text-[11px] bg-slate-100 px-2 py-1 rounded">
+                <span>Distância: <strong>${o.distanceKm.toFixed(1)} km</strong></span>
+                <span>${o.m2 > 0 ? formatNumber(o.m2) + ' m²' : o.natureza}</span>
+              </div>
+              <div class="text-[11px] text-slate-500">Fase: ${o.fase}</div>
+              <div class="pt-1 flex gap-1.5">
+                <a href="${streetViewUrl}" target="_blank" rel="noopener" class="flex-1 text-center py-1 px-2 rounded bg-amber-500 text-white font-semibold">Street View</a>
+                <a href="${gmapsRouteUrl}" target="_blank" rel="noopener" class="flex-1 text-center py-1 px-2 rounded bg-slate-800 text-white font-semibold">Rota</a>
+              </div>
+            </div>`
+          );
+          markersLayer.addLayer(marker);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 9. GRÁFICOS ANALÍTICOS (CHART.JS)
+    // =========================================================================
+    function updateCharts() {
+      const phaseCounts = {
+        'Prazo estimado vencido': 0,
+        'Alvenaria e instalações': 0,
+        'Fundação e estrutura': 0,
+        'Infraestrutura': 0,
+        'Acabamento': 0
+      };
+
+      const typeCounts = {};
+
+      filteredObras.forEach(o => {
+        if (phaseCounts[o.fase] !== undefined) {
+          phaseCounts[o.fase] += 1;
+        } else {
+          phaseCounts[o.fase] = 1;
+        }
+        typeCounts[o.tipoObra] = (typeCounts[o.tipoObra] || 0) + 1;
+      });
+
+      document.getElementById('donut-total-label').textContent = filteredObras.length;
+      document.getElementById('intel-fundacao-count').textContent = `${phaseCounts['Fundação e estrutura'] || 0} obras`;
+      document.getElementById('intel-alvenaria-count').textContent = `${phaseCounts['Alvenaria e instalações'] || 0} obras`;
+      document.getElementById('intel-acabamento-count').textContent = `${phaseCounts['Acabamento'] || 0} obras`;
+
+      // Donut Chart
+      const ctxPhase = document.getElementById('chart-phases');
+      if (ctxPhase) {
+        if (phaseChart) phaseChart.destroy();
+        phaseChart = new Chart(ctxPhase, {
+          type: 'doughnut',
+          data: {
+            labels: Object.keys(phaseCounts),
+            datasets: [
+              {
+                data: Object.values(phaseCounts),
+                backgroundColor: ['#b91c1c', '#e59a34', '#475569', '#334155', '#0f766e'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { font: { family: 'Inter', size: 11 }, boxWidth: 12 }
+              }
+            }
+          }
+        });
+      }
+
+      // Horizontal Bar Chart
+      const sortedTypes = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
+      const ctxType = document.getElementById('chart-types');
+      if (ctxType) {
+        if (typeChart) typeChart.destroy();
+        typeChart = new Chart(ctxType, {
+          type: 'bar',
+          data: {
+            labels: sortedTypes.map(t => t[0]),
+            datasets: [
+              {
+                label: 'Quantidade de Obras',
+                data: sortedTypes.map(t => t[1]),
+                backgroundColor: '#475569',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              x: { beginAtZero: true, ticks: { precision: 0, font: { family: 'Inter', size: 11 } } },
+              y: { ticks: { font: { family: 'Inter', size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // 10. NAVEGAÇÃO ENTRE ABAS, MODAIS, ENRIQUECIMENTO CNPJ E EXPORTAÇÃO CSV
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.className = 'tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 transition';
+      });
+
+      const activePanel = document.getElementById(`tab-${tabName}`);
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+      if (activeBtn) {
+        activeBtn.className = 'tab-btn px-3 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-orange-600 text-orange-600 flex items-center gap-2 transition';
+      }
+
+      if (tabName === 'mapa' && map) {
+        setTimeout(() => map.invalidateSize(), 120);
+      }
+      if (tabName === 'visao') {
+        updateCharts();
+      }
+    }
+
+    function openLeadModal(obraId) {
+      const obra = currentObras.find(o => o.id === obraId);
+      if (!obra) return;
+
+      const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${obra.lat},${obra.lng}`;
+      const gmapsRouteUrl = `https://www.google.com/maps/dir/?api=1&origin=${userBase.lat},${userBase.lng}&destination=${obra.lat},${obra.lng}`;
+      const cleanCnpj = obra.documento.replace(/\D/g, '');
+
+      document.getElementById('modal-lead-title').textContent = `${obra.id} — ${obra.obra}`;
+      document.getElementById('modal-lead-body').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div><span class="text-slate-400 block">Responsável / Construtora</span><strong class="text-slate-900">${obra.responsavel}</strong></div>
+          <div><span class="text-slate-400 block">CNPJ / CPF</span><strong class="font-mono text-slate-900">${obra.documento}</strong></div>
+          <div><span class="text-slate-400 block">Telefone Principal</span><strong class="text-emerald-700">${obra.telefone}</strong></div>
+          <div><span class="text-slate-400 block">E-mail Comercial</span><strong class="text-slate-800">${obra.email}</strong></div>
+          <div><span class="text-slate-400 block">Município / Bairro</span><strong class="text-slate-800">${obra.cidadeObra} • ${obra.bairro}</strong></div>
+          <div><span class="text-slate-400 block">Distância da Sua Base</span><strong class="text-orange-700">${obra.distanceKm.toFixed(2)} km</strong></div>
+          <div><span class="text-slate-400 block">Tipo & Fase Estimada</span><strong class="text-slate-800">${obra.tipoObra} (${obra.fase})</strong></div>
+          <div><span class="text-slate-400 block">Área / Valor Estimado</span><strong class="text-slate-900">${obra.m2 > 0 ? formatNumber(obra.m2) + ' m² • ' : ''}${formatBRL(obra.valor)}</strong></div>
+        </div>
+
+        <div id="cnpj-live-result" class="hidden p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1"></div>
+
+        <div class="flex flex-wrap gap-2 pt-2">
+          <a href="${streetViewUrl}" target="_blank" rel="noopener" class="flex-1 text-center py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold transition">
+            <i class="fa-solid fa-street-view mr-1"></i> Abrir Street View
+          </a>
+          <a href="${gmapsRouteUrl}" target="_blank" rel="noopener" class="flex-1 text-center py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold transition">
+            <i class="fa-solid fa-route mr-1"></i> Traçar Rota de Entrega
+          </a>
+          ${
+            obra.tipoPessoa === 'PJ' && cleanCnpj.length === 14
+              ? `<button onclick="fetchCnpjInsideModal('${cleanCnpj}')" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                  <i class="fa-solid fa-magnifying-glass-chart mr-1"></i> Consultar Situação Cadastral & Sócios (BrasilAPI CNPJ)
+                </button>`
+              : ''
+          }
+        </div>
+      `;
+
+      document.getElementById('lead-modal').classList.remove('hidden');
+    }
+
+    function closeLeadModal() {
+      document.getElementById('lead-modal').classList.add('hidden');
+    }
+
+    async function fetchCnpjInsideModal(cnpj) {
+      const box = document.getElementById('cnpj-live-result');
+      if (!box) return;
+      box.classList.remove('hidden');
+      box.innerHTML = `<span class="text-emerald-800 font-medium"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Consultando Receita Federal via BrasilAPI...</span>`;
+
+      try {
+        const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+        if (!res.ok) throw new Error('Falha na consulta CNPJ');
+        const data = await res.json();
+        const socios = (data.qsa || []).map(s => s.nome_socio).slice(0, 3).join(', ') || 'Não informado';
+        box.innerHTML = `
+          <div class="font-bold text-emerald-900">Dados Oficiais Receita Federal (BrasilAPI)</div>
+          <div><strong>Razão Social:</strong> ${data.razao_social}</div>
+          <div><strong>Situação:</strong> ${data.descricao_situacao_cadastral} • <strong>CNAE:</strong> ${data.cnae_fiscal_descricao}</div>
+          <div><strong>Telefone RFB:</strong> ${data.ddd_telefone_1 || 'N/A'} • <strong>Endereço:</strong> ${data.logradouro}, ${data.numero} - ${data.municipio}/${data.uf}</div>
+          <div><strong>Quadro Societário:</strong> ${socios}</div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<span class="text-rose-700 font-semibold">Não foi possível consultar este CNPJ online no momento.</span>`;
+      }
+    }
+
+    function enrichCnpjLive(cnpj, companyName) {
+      const found = currentObras.find(o => o.documento.replace(/\D/g, '') === cnpj);
+      if (found) {
+        openLeadModal(found.id);
+        fetchCnpjInsideModal(cnpj);
+      } else {
+        showToast(`Consultando ${companyName}...`, 'info');
+      }
+    }
+
+    function openApiModal() {
+      document.getElementById('api-modal').classList.remove('hidden');
+    }
+
+    function closeApiModal() {
+      document.getElementById('api-modal').classList.add('hidden');
+    }
+
+    // Importador direto de arquivo cno.csv da Receita Federal
+    function handleCnoCsvUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const text = e.target.result;
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length < 2) {
+            showToast('Arquivo CSV vazio ou inválido.', 'error');
+            return;
+          }
+
+          const sep = lines[0].includes(';') ? ';' : ',';
+          const imported = [];
+          const maxRows = Math.min(lines.length, 250);
+
+          for (let i = 1; i < maxRows; i++) {
+            const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+            if (cols.length < 4) continue;
+
+            const cnoCode = cols[0] || `CNO-IMP-${i}`;
+            const cityCol = (cols.find(c => c.toUpperCase() === currentCity) || currentCity).toUpperCase();
+            const angle = (i * 37) * (Math.PI / 180);
+            const offset = 0.005 + (i % 15) * 0.0012;
+
+            imported.push({
+              id: cnoCode,
+              obra: cols[2] || `OBRA IMPORTADA CNO #${cnoCode}`,
+              responsavel: cols[3] || 'RESPONSÁVEL CNO IMPORTADO',
+              documento: cols[4] || 'Não informado',
+              tipoPessoa: 'PJ',
+              cidadeEmpresa: `${cityCol}/RS`,
+              telefone: 'Consultar CNPJ',
+              telefone2: 'N/A',
+              email: 'Consultar CNPJ',
+              cidadeObra: cityCol,
+              bairro: cols[5] || 'Centro',
+              plusCode: cols[6] || '582FC38W+JF',
+              lat: userBase.lat + Math.cos(angle) * offset,
+              lng: userBase.lng + Math.sin(angle) * offset,
+              natureza: 'Privada',
+              tipoObra: 'Residencial unifamiliar',
+              novaReforma: 'Obra Nova',
+              estrutura: 'Alvenaria',
+              fase: 'Fundação e estrutura',
+              m2: 180,
+              valor: 180 * CUB_RS_VALOR
+            });
+          }
+
+          if (imported.length > 0) {
+            currentObras = [...imported, ...currentObras];
+            recalculateDistances();
+            applyFilters();
+            closeApiModal();
+            showToast(`${imported.length} obras importadas do arquivo CNO!`, 'success');
+          } else {
+            showToast('Nenhuma linha válida encontrada no CSV.', 'warning');
+          }
+        } catch (err) {
+          showToast('Erro ao processar o arquivo CSV.', 'error');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    // Exportar leads filtrados para CSV
+    function exportFilteredCSV() {
+      if (filteredObras.length === 0) {
+        showToast('Não há obras filtradas para exportar.', 'warning');
+        return;
+      }
+
+      const headers = [
+        'ID_CNO_TCE',
+        'OBRA',
+        'RESPONSAVEL',
+        'CNPJ_CPF',
+        'TELEFONE',
+        'EMAIL',
+        'CIDADE',
+        'BAIRRO',
+        'DISTANCIA_KM',
+        'NATUREZA',
+        'TIPO_OBRA',
+        'FASE_ESTIMADA',
+        'M2',
+        'VALOR_ESTIMADO_BRL',
+        'LATITUDE',
+        'LONGITUDE'
+      ];
+
+      const rows = filteredObras.map(o => [
+        o.id,
+        `"${(o.obra || '').replace(/"/g, '""')}"`,
+        `"${(o.responsavel || '').replace(/"/g, '""')}"`,
+        `"${o.documento}"`,
+        `"${o.telefone}"`,
+        `"${o.email}"`,
+        `"${o.cidadeObra}"`,
+        `"${o.bairro}"`,
+        o.distanceKm.toFixed(2),
+        o.natureza,
+        `"${o.tipoObra}"`,
+        `"${o.fase}"`,
+        o.m2 || 0,
+        (o.valor || 0).toFixed(2),
+        o.lat,
+        o.lng
+      ]);
+
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `radar_obras_${currentCity.toLowerCase().replace(/\s+/g, '_')}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`CSV exportado com ${filteredObras.length} leads!`, 'success');
+    }
+
+    // =========================================================================
+    // 11. INICIALIZAÇÃO SEGURA NO WINDOW.ONLOAD
+    // =========================================================================
+    window.onload = async function () {
+      try {
+        updateBaseDisplay();
+        initMap();
+        await loadIbgeRsCities();
+        await onCityChange('NOVA HARTZ', true);
+      } catch (err) {
+        console.error('Erro na inicialização:', err);
+      }
+    };
+
+    window.addEventListener('resize', () => {
+      if (map) map.invalidateSize();
+    });
+  </script>
+</body>
+</html>
