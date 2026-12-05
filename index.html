@@ -209,19 +209,50 @@
     <!-- Filter Bar (Superset Inspired) -->
     <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-        <!-- Município RS (IBGE API) -->
-        <div class="lg:col-span-2">
+        <!-- Município RS (IBGE API — Campo Digitável com Autocompletar) -->
+        <div class="lg:col-span-2 relative" id="city-combobox-wrapper">
           <div class="flex items-center justify-between mb-1">
-            <label for="city-select" class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+            <label for="city-search-input" class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
               <i class="fa-solid fa-city text-orange-600"></i>
-              Município (RS — 497 cidades IBGE)
+              Município (Digite ou escolha — 497 RS)
             </label>
             <span id="ibge-status" class="text-[10px] font-medium text-emerald-600">Conectando IBGE...</span>
           </div>
-          <select id="city-select" onchange="onCityChange(this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-orange-500 focus:outline-none">
-            <option value="NOVA HARTZ">NOVA HARTZ</option>
-            <option value="DOIS IRMÃOS">DOIS IRMÃOS</option>
-          </select>
+          <div class="relative flex items-center">
+            <i class="fa-solid fa-magnifying-glass text-orange-600 text-xs absolute left-3 pointer-events-none"></i>
+            <input
+              id="city-search-input"
+              type="text"
+              value="NOVA HARTZ"
+              autocomplete="off"
+              placeholder="Digite o município (ex: Parobé, Taquara...)"
+              onfocus="openCityDropdown()"
+              oninput="filterCityDropdown(this.value)"
+              onkeydown="handleCityInputKeydown(event)"
+              class="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-14 py-2 text-xs sm:text-sm font-bold text-slate-800 uppercase focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
+            />
+            <button
+              type="button"
+              onclick="clearCityInput()"
+              title="Limpar para digitar outro município"
+              class="absolute right-7 text-slate-400 hover:text-slate-700 px-1.5 py-1 text-xs"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <button
+              type="button"
+              onclick="toggleCityDropdown()"
+              title="Ver lista de municípios"
+              class="absolute right-1.5 text-slate-500 hover:text-orange-600 px-1.5 py-1 text-xs"
+            >
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+          </div>
+          <!-- Lista suspensa filtrada dos 497 municípios -->
+          <div
+            id="city-dropdown-list"
+            class="hidden absolute left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 divide-y divide-slate-100 text-xs"
+          ></div>
         </div>
 
         <!-- Origem / Pública ou Privada -->
@@ -754,7 +785,9 @@
     let baseTileStyle = 'streets'; // 'streets' | 'hybrid' | 'terrain'
     let baseMarker = null;
     let radiusCircle = null;
+    let radiusLabelMarker = null;
     let markersLayer = null;
+    let obraMarkersById = {};
     let heatLayer = null;
     let phaseChart = null;
     let typeChart = null;
@@ -1511,40 +1544,132 @@
     // =========================================================================
     // 4. INTEGRAÇÃO API IBGE (497 MUNICÍPIOS DO RIO GRANDE DO SUL)
     // =========================================================================
+    function normalizeText(str) {
+      return (str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .trim();
+    }
+
     async function loadIbgeRsCities() {
       const statusEl = document.getElementById('ibge-status');
-      const selectEl = document.getElementById('city-select');
       try {
         const res = await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/43/municipios?orderBy=nome');
         if (!res.ok) throw new Error('Falha IBGE');
         const data = await res.json();
         allRsCities = data.map(c => c.nome.toUpperCase());
 
-        selectEl.innerHTML = '';
-        allRsCities.forEach(city => {
-          const opt = document.createElement('option');
-          opt.value = city;
-          opt.textContent = city;
-          if (city === currentCity) opt.selected = true;
-          selectEl.appendChild(opt);
-        });
-
         statusEl.textContent = `IBGE Online (${allRsCities.length} cidades RS)`;
         statusEl.className = 'text-[10px] font-semibold text-emerald-600';
       } catch (err) {
         // Fallback offline com lista das principais cidades do RS
         allRsCities = Object.keys(CITY_COORDS).sort();
-        selectEl.innerHTML = '';
-        allRsCities.forEach(city => {
-          const opt = document.createElement('option');
-          opt.value = city;
-          opt.textContent = city;
-          if (city === currentCity) opt.selected = true;
-          selectEl.appendChild(opt);
-        });
         statusEl.textContent = 'Modo Local (RS)';
         statusEl.className = 'text-[10px] font-medium text-amber-600';
       }
+      renderCityDropdownItems(allRsCities);
+    }
+
+    function renderCityDropdownItems(cities) {
+      const listEl = document.getElementById('city-dropdown-list');
+      if (!listEl) return;
+
+      if (!cities || cities.length === 0) {
+        listEl.innerHTML = `<div class="px-3 py-3 text-slate-400 text-center">Nenhum município do RS encontrado.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = cities
+        .slice(0, 80)
+        .map(city => {
+          const isSelected = city === currentCity;
+          return `
+            <button
+              type="button"
+              onmousedown="selectCityFromDropdown('${city.replace(/'/g, "\\'")}')"
+              class="w-full text-left px-3 py-2 flex items-center justify-between hover:bg-orange-50 transition ${
+                isSelected ? 'bg-orange-50/80 font-bold text-orange-700' : 'text-slate-700 font-medium'
+              }"
+            >
+              <span>${city}</span>
+              <span class="text-[10px] text-slate-400">RS</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function openCityDropdown() {
+      const inputEl = document.getElementById('city-search-input');
+      const listEl = document.getElementById('city-dropdown-list');
+      if (!listEl) return;
+      const query = normalizeText(inputEl ? inputEl.value : '');
+      const matches = query && query !== normalizeText(currentCity)
+        ? allRsCities.filter(c => normalizeText(c).includes(query))
+        : allRsCities;
+      renderCityDropdownItems(matches);
+      listEl.classList.remove('hidden');
+    }
+
+    function closeCityDropdown() {
+      const listEl = document.getElementById('city-dropdown-list');
+      if (listEl) listEl.classList.add('hidden');
+    }
+
+    function toggleCityDropdown() {
+      const listEl = document.getElementById('city-dropdown-list');
+      if (!listEl) return;
+      if (listEl.classList.contains('hidden')) {
+        openCityDropdown();
+      } else {
+        closeCityDropdown();
+      }
+    }
+
+    function clearCityInput() {
+      const inputEl = document.getElementById('city-search-input');
+      if (!inputEl) return;
+      inputEl.value = '';
+      inputEl.focus();
+      renderCityDropdownItems(allRsCities);
+      openCityDropdown();
+    }
+
+    function filterCityDropdown(rawVal) {
+      const query = normalizeText(rawVal);
+      const matches = !query
+        ? allRsCities
+        : allRsCities.filter(c => normalizeText(c).includes(query));
+      renderCityDropdownItems(matches);
+      const listEl = document.getElementById('city-dropdown-list');
+      if (listEl) listEl.classList.remove('hidden');
+    }
+
+    function handleCityInputKeydown(event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const query = normalizeText(event.target.value);
+        if (!query) return;
+        const exact = allRsCities.find(c => normalizeText(c) === query);
+        const partial = allRsCities.find(c => normalizeText(c).includes(query));
+        const chosen = exact || partial;
+        if (chosen) {
+          selectCityFromDropdown(chosen);
+        } else {
+          showToast('Município não encontrado na lista do RS.', 'warning');
+        }
+      } else if (event.key === 'Escape') {
+        closeCityDropdown();
+      }
+    }
+
+    function selectCityFromDropdown(cityName) {
+      const inputEl = document.getElementById('city-search-input');
+      if (inputEl) inputEl.value = cityName;
+      closeCityDropdown();
+      // Mantém a base da madeireira fixa para medir o raio até as obras da cidade pesquisada
+      onCityChange(cityName, false);
     }
 
     // =========================================================================
@@ -1668,6 +1793,9 @@
       userBase.radiusKm = parseInt(val, 10) || 10;
       updateBaseDisplay();
       applyFilters();
+      if (map && radiusCircle) {
+        map.fitBounds(radiusCircle.getBounds(), { padding: [32, 32], maxZoom: 15 });
+      }
     }
 
     // =========================================================================
@@ -1691,12 +1819,11 @@
       }
       return { lat: -29.6842, lng: -51.1328 };
     }
-
-    async function onCityChange(cityName, moveBaseToCity = true) {
+    async function onCityChange(cityName, moveBaseToCity = false) {
       currentCity = cityName.toUpperCase();
-      const selectEl = document.getElementById('city-select');
-      if (selectEl && selectEl.value !== currentCity) {
-        selectEl.value = currentCity;
+      const inputEl = document.getElementById('city-search-input');
+      if (inputEl && inputEl.value !== currentCity) {
+        inputEl.value = currentCity;
       }
 
       // Highlight quick pills
@@ -1722,11 +1849,12 @@
       applyFilters();
 
       if (map) {
-        map.setView([coords.lat, coords.lng], 13, { animate: true });
+        fitAllObrasBounds();
       }
+      showToast(`Obras carregadas para ${currentCity}/RS`, 'success');
     }
 
-    function selectQuickCity(cityName, moveBase = true) {
+    function selectQuickCity(cityName, moveBase = false) {
       onCityChange(cityName, moveBase);
     }
 
@@ -1811,7 +1939,7 @@
           const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${o.lat},${o.lng}`;
 
           return `
-            <tr class="hover:bg-orange-50/40 transition">
+            <tr onclick="focusObraOnMap('${o.id}')" class="hover:bg-orange-50/60 cursor-pointer transition">
               <td class="py-2.5 px-3">
                 <div class="font-bold text-slate-900 line-clamp-1" title="${o.obra}">${o.obra}</div>
                 <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
@@ -1828,7 +1956,7 @@
                   ${o.distanceKm.toFixed(1).replace('.', ',')} km
                 </span>
               </td>
-              <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <td class="py-2.5 px-3 text-center whitespace-nowrap" onclick="event.stopPropagation()">
                 <div class="inline-flex items-center gap-1">
                   <a href="${streetViewUrl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition" title="Abrir fachada no Google Street View">
                     Street View
@@ -2070,9 +2198,14 @@
       if (!map || !markersLayer) return;
 
       markersLayer.clearLayers();
+      obraMarkersById = {};
       if (radiusCircle) {
         map.removeLayer(radiusCircle);
         radiusCircle = null;
+      }
+      if (radiusLabelMarker) {
+        map.removeLayer(radiusLabelMarker);
+        radiusLabelMarker = null;
       }
       if (baseMarker) {
         map.removeLayer(baseMarker);
@@ -2083,14 +2216,26 @@
         heatLayer = null;
       }
 
-      // Círculo de raio de entrega da Madeireira/Construtora
+      // Círculo visual de raio de entrega da Madeireira/Construtora
       radiusCircle = L.circle([userBase.lat, userBase.lng], {
         radius: userBase.radiusKm * 1000,
         color: '#ea580c',
-        weight: 2,
-        dashArray: '6, 6',
+        weight: 2.5,
+        dashArray: '8, 6',
         fillColor: '#f97316',
-        fillOpacity: 0.08
+        fillOpacity: 0.14,
+        interactive: false
+      }).addTo(map);
+
+      // Etiqueta na borda norte do círculo indicando a quilometragem
+      const northLat = userBase.lat + (userBase.radiusKm / 111.32);
+      radiusLabelMarker = L.marker([northLat, userBase.lng], {
+        interactive: false,
+        icon: L.divIcon({
+          className: '',
+          html: `<div style="transform:translate(-50%,-50%);" class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-bold shadow border border-white">Raio: ${userBase.radiusKm} km</div>`,
+          iconSize: [0, 0]
+        })
       }).addTo(map);
 
       // Marcador da Madeireira / Construtora
@@ -2158,7 +2303,18 @@
             </div>`
           );
           markersLayer.addLayer(marker);
+          obraMarkersById[o.id] = marker;
         });
+      }
+    }
+
+    function focusObraOnMap(obraId) {
+      const obra = currentObras.find(o => o.id === obraId);
+      if (!obra || !map) return;
+      map.setView([obra.lat, obra.lng], 16, { animate: true });
+      const marker = obraMarkersById[obra.id];
+      if (marker) {
+        marker.openPopup();
       }
     }
 
@@ -2498,6 +2654,13 @@
     // =========================================================================
     // 11. INICIALIZAÇÃO SEGURA NO WINDOW.ONLOAD
     // =========================================================================
+    document.addEventListener('click', event => {
+      const wrapper = document.getElementById('city-combobox-wrapper');
+      if (wrapper && !wrapper.contains(event.target)) {
+        closeCityDropdown();
+      }
+    });
+
     window.onload = async function () {
       try {
         updateBaseDisplay();
